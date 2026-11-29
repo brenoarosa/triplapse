@@ -9,7 +9,7 @@ This directory contains **4 complete, geographically diverse example trips** (37
 | `japan-autumn` | **Autumn in Japan 2025** | Tokyo → Hakone → Kyoto → Osaka (🚆 Shinkansen & trains) | 13 | `+09:00` JST timezone, 8s burst-shot deduplication (Kyoto), mid-transit `timelinePath` linear GPS interpolation (Hakone), mixed `4:3`/`3:4`/`1:1` crops. |
 | `italy-classic` | **Summer in Italy 2025** | Venice → Florence → Rome → Positano (🚆 high-speed rail + 🚗 Amalfi drive) | 9 | `+02:00` CEST timezone, Apple iPhone EXIF tags, Warm Atlas theme showcase, mixed rail + coastal road legs. |
 | `patagonia-roadtrip` | **Patagonia & Andes Explorer** | Buenos Aires → Bariloche → El Chaltén → Ushuaia (✈️ flights + 🚗 Ruta 40) | 8 | **Southern & Western hemisphere (`S`/`W`) EXIF GPS**, `-03:00` ART timezone, long-haul great-circle flight arcs + rotated jet glyph + high-altitude zoom-out choreography. |
-| `rio-weekend` | **Rio de Janeiro Weekend** | Ipanema → Christ the Redeemer → Sugarloaf & Urca (🚗 urban hops) | 7 | **Single-city tight-radius adaptive clustering** (`ε = 0.45 km`), Southern/Western hemisphere urban stops within a 7 km coastal footprint. |
+| `rio-weekend` | **Rio de Janeiro Weekend** | Ipanema → Christ the Redeemer → Sugarloaf & Urca (🚗 urban hops) | 7 | **Single-city tight-radius adaptive clustering** (`ε ≈ 1.6 km`), Southern/Western hemisphere urban stops within a 7 km coastal footprint. |
 
 ## Master Multi-Trip Timelines (`mock-data/timelines/`)
 
