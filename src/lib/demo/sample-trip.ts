@@ -1,9 +1,14 @@
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
-import { parseGoogleTimelineJson } from '@/lib/ingestion/timeline-parser';
 import { assembleTripProject } from '@/lib/intelligence/trip-assembler';
 import { saveAssetBlob, saveTrip } from '@/lib/storage/db';
-import type { CollageLayout, MapThemeId, PhotoAsset, TripProject } from '@/types/trip';
+import type {
+  CollageLayout,
+  MapThemeId,
+  PhotoAsset,
+  TransportMode,
+  TripProject,
+} from '@/types/trip';
 
 export type DemoTripSlug =
   | 'japan-autumn'
@@ -19,6 +24,7 @@ export interface DemoTripSummary {
   badge: string;
   recommendedTheme: MapThemeId;
   defaultLayouts: CollageLayout[];
+  defaultTransportModes: TransportMode[];
   coverFilename: string;
   filenames: string[];
 }
@@ -32,6 +38,7 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
     badge: 'Shinkansen Rail',
     recommendedTheme: 'clean-light',
     defaultLayouts: ['polaroid-stack', 'editorial-grid', 'hero-strip', 'film-strip'],
+    defaultTransportModes: ['train', 'train', 'train'],
     coverFilename: 'IMG_20251013_113018_hakone_fuji.jpg',
     filenames: [
       'IMG_20251010_181522_tokyo_shibuya.jpg',
@@ -57,6 +64,7 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
     badge: 'Warm Atlas · Rail & Coast',
     recommendedTheme: 'warm-vintage',
     defaultLayouts: ['editorial-grid', 'polaroid-stack', 'hero-strip', 'polaroid-stack'],
+    defaultTransportModes: ['train', 'train', 'car'],
     coverFilename: 'IMG_20250614_194210_venice_canal.jpg',
     filenames: [
       'IMG_20250614_194210_venice_canal.jpg',
@@ -78,6 +86,7 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
     badge: 'Flights & Ruta 40',
     recommendedTheme: 'dark-modern',
     defaultLayouts: ['film-strip', 'editorial-grid', 'polaroid-stack', 'hero-strip'],
+    defaultTransportModes: ['flight', 'car', 'flight'],
     coverFilename: 'IMG_20250310_071230_chalten_fitzroy.jpg',
     filenames: [
       'IMG_20250305_154022_ba_caminito.jpg',
@@ -98,6 +107,7 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
     badge: 'City Landmarks',
     recommendedTheme: 'clean-light',
     defaultLayouts: ['polaroid-stack', 'editorial-grid', 'hero-strip'],
+    defaultTransportModes: ['car', 'car'],
     coverFilename: 'IMG_20250920_173010_rio_sugarloaf.jpg',
     filenames: [
       'IMG_20250919_175520_rio_ipanema.jpg',
@@ -117,7 +127,7 @@ export function getDemoCoverUrl(trip: DemoTripSummary): string {
 
 /**
  * Load any of the 4 built-in example trips through the REAL EXIF extractor,
- * Timeline.json parser, adaptive stop clusterer, photo curator, and route builder.
+ * adaptive stop clusterer, photo curator, and curved route builder.
  */
 export async function createDemoTrip(
   slug: DemoTripSlug = 'japan-autumn',
@@ -125,13 +135,6 @@ export async function createDemoTrip(
 ): Promise<TripProject> {
   const spec = DEMO_TRIPS.find((t) => t.slug === slug) ?? DEMO_TRIPS[0];
   const tripId = `demo-${spec.slug}-${Date.now()}`;
-
-  onStatus?.(`Loading ${spec.title} timeline…`);
-  const timelineRes = await fetch(`/api/demo/trips/${spec.slug}/timeline`);
-  if (!timelineRes.ok) {
-    throw new Error(`Failed to load sample timeline for ${spec.title}`);
-  }
-  const timeline = parseGoogleTimelineJson(await timelineRes.json());
 
   const photos: PhotoAsset[] = [];
 
@@ -170,12 +173,17 @@ export async function createDemoTrip(
     });
   }
 
+  const preferredModes: Partial<Record<number, TransportMode>> = {};
+  spec.defaultTransportModes.forEach((mode, idx) => {
+    preferredModes[idx] = mode;
+  });
+
   onStatus?.('Clustering stops & generating 3D map itinerary…');
   const project = await assembleTripProject({
     tripId,
     title: spec.title,
     photos,
-    timeline,
+    preferredModes,
     allowNetworkGeocoding: false,
   });
 

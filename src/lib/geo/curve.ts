@@ -76,9 +76,9 @@ function smoothPolylineChaikin(points: GeoPoint[], iterations = 2): GeoPoint[] {
 
 /**
  * Build a gracefully curved visual route path between leg endpoints.
- *  - Straight/geodesic legs (flights, manual stops, or nearly-straight GPS legs) receive a
- *    clean quadratic Bezier lateral bow (~12–16% of chord length) like classic travel maps.
- *  - Winding GPS tracks receive Chaikin spline smoothing so angular polyline bends flow naturally.
+ *  - Geodesic legs receive a clean quadratic Bezier lateral bow (~13–16% of chord length)
+ *    like classic travel maps, with reverse return legs automatically bowing to the opposite side.
+ *  - Multi-waypoint custom paths receive Chaikin spline smoothing so corners flow naturally.
  * Shared identically by FrameState (camera + transport heading) and Canvas2D route rendering
  * so the moving icon always rides dead-center on the curved trail.
  */
@@ -149,7 +149,7 @@ export function getVisualLegPath(leg: RouteLeg, siblingLegs?: RouteLeg[]): GeoPo
     }
     result = curved;
   } else {
-    // Winding Timeline GPS track: smooth sharp corners gently while preserving real geography
+    // Multi-waypoint path: smooth sharp corners gently while preserving route shape
     result = smoothPolylineChaikin(raw, 2);
   }
 

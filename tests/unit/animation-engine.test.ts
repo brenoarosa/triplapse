@@ -80,7 +80,7 @@ function makeSampleProject(): TripProject {
           { lat: 35.2, lng: 137.7 },
           { lat: 35.0116, lng: 135.7681 },
         ],
-        pathSource: 'timeline-gps',
+        pathSource: 'geodesic-arc',
         distanceKm: 370,
       },
     ],
@@ -298,8 +298,22 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     expect(Math.hypot(outMid.lat - backMid.lat, outMid.lng - backMid.lng)).toBeGreaterThan(2);
   });
 
-  it('adds photo-free stops at start, middle, end, or round-trip while preserving existing GPS legs', async () => {
+  it('adds photo-free stops at start, middle, end, or round-trip, preserves transport modes, and assigns unplaced photos', async () => {
     const project = makeSampleProject();
+    project.photos.push({
+      id: 'p-unplaced',
+      tripId: 'anim-test',
+      filename: 'no-exif.jpg',
+      source: 'local',
+      takenAtMs: null,
+      location: null,
+      locationSource: 'none',
+      locationConfidence: 0,
+      width: 1000,
+      height: 1000,
+      aspectRatio: 1,
+    });
+    project.unplacedPhotoIds = ['p-unplaced'];
     useStudioStore.getState().setProject(project);
 
     // Add São Paulo as round-trip (start & end)
@@ -311,9 +325,8 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     let updated = useStudioStore.getState().project!;
     expect(updated.stops.map((s) => s.name)).toEqual(['São Paulo', 'Tokyo', 'Kyoto', 'São Paulo']);
     expect(updated.legs).toHaveLength(3);
-    // Outbound and return legs infer flight automatically; unchanged Tokyo -> Kyoto keeps real timeline-gps track
+    // Outbound and return legs infer flight automatically; unchanged Tokyo -> Kyoto preserves train override
     expect(updated.legs[0].transportMode).toBe('flight');
-    expect(updated.legs[1].pathSource).toBe('timeline-gps');
     expect(updated.legs[1].transportMode).toBe('train');
     expect(updated.legs[2].transportMode).toBe('flight');
 
@@ -333,7 +346,17 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
       'Kyoto',
       'São Paulo',
     ]);
-    expect(updated.stops[2].featuredPhotoIds).toEqual([]);
+    const hakoneStop = updated.stops[2];
+    expect(hakoneStop.featuredPhotoIds).toEqual([]);
+
+    // Assign the no-EXIF unplaced photo manually to Hakone
+    useStudioStore.getState().assignUnplacedPhoto('p-unplaced', hakoneStop.id);
+    updated = useStudioStore.getState().project!;
+    expect(updated.unplacedPhotoIds).toEqual([]);
+    expect(updated.stops[2].featuredPhotoIds).toEqual(['p-unplaced']);
+    const assignedPhoto = updated.photos.find((p) => p.id === 'p-unplaced')!;
+    expect(assignedPhoto.locationSource).toBe('manual');
+    expect(assignedPhoto.location).toEqual(hakoneStop.center);
 
     // Offline place lookup resolves accent-free queries ("Sao Paulo", "Valparaiso")
     const spHits = await searchPlaces('Sao Paulo', { allowNetwork: false });

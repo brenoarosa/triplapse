@@ -3,29 +3,24 @@
 Travel Ticks — Multi-Trip Deterministic Mock Dataset Generator (4 Example Trips)
 
 Generates 4 rich, geographically diverse example trips with real binary EXIF 2.3 headers,
-Android & iOS Google Maps Timeline.json files, Album ZIPs, Takeout sidecar ZIPs,
-GPS-stripped sets, Quick Itinerary texts, and machine-readable ground truth:
+Album ZIPs, Takeout sidecar ZIPs, GPS-stripped sets, Quick Itinerary texts, and
+machine-readable ground truth:
 
   1. japan-autumn       — Autumn in Japan 2025 (Tokyo -> Hakone -> Kyoto -> Osaka, +09:00, trains)
   2. italy-classic      — Summer in Italy 2025 (Venice -> Florence -> Rome -> Positano, +02:00, trains + car)
   3. patagonia-roadtrip — Patagonia & Andes Explorer (Buenos Aires -> Bariloche -> El Chaltén -> Ushuaia, -03:00, flights + car)
   4. rio-weekend        — Rio de Janeiro Weekend (Ipanema -> Christ the Redeemer -> Sugarloaf & Urca, -03:00, urban clustering)
-
-Also compiles a combined multi-year master `mock-data/timelines/timeline-android.json`
-and `timeline-ios.json` containing a São Paulo home base plus ALL 4 trips so multi-trip
-auto-detection can be validated end-to-end.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import shutil
 import struct
 import subprocess
 import zipfile
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 MOCK_DIR = ROOT / "mock-data"
 SOURCES_DIR = MOCK_DIR / "sources"
 TRIPS_DIR = MOCK_DIR / "trips"
-TIMELINES_DIR = MOCK_DIR / "timelines"
 
 
 @dataclass(frozen=True)
@@ -53,7 +47,6 @@ class PhotoSpec:
     camera_make: str
     camera_model: str
     crop_burst: bool = False
-    match_type_expected: str = "timeline-exact"
 
 
 @dataclass(frozen=True)
@@ -152,7 +145,6 @@ JAPAN_PHOTOS: list[PhotoSpec] = [
         height=1200,
         camera_make="Google",
         camera_model="Pixel 9 Pro",
-        match_type_expected="timeline-interpolated",
     ),
     PhotoSpec(
         filename="IMG_20251015_073512_kyoto_fushimi.jpg",
@@ -920,917 +912,6 @@ def render_clean_jpeg(src_path: Path, width: int, height: int, crop_burst: bool)
     return res.stdout
 
 
-# ---------------------------------------------------------------------------
-# Multi-Trip Canonical Google Maps Timeline Builder (Home + All 4 Trips)
-# ---------------------------------------------------------------------------
-
-def _interpolate_points(
-    p0: tuple[float, float], p1: tuple[float, float], steps: int
-) -> list[tuple[float, float]]:
-    pts = []
-    for i in range(steps + 1):
-        t = i / steps
-        bulge = math.sin(t * math.pi) * 0.012
-        lat = p0[0] + (p1[0] - p0[0]) * t + bulge
-        lng = p0[1] + (p1[1] - p0[1]) * t - bulge * 0.5
-        pts.append((round(lat, 5), round(lng, 5)))
-    return pts
-
-
-def _make_path(points: list[tuple[float, float]], start_iso: str, total_minutes: int) -> list[dict[str, Any]]:
-    start_dt = datetime.fromisoformat(start_iso)
-    denom = max(1, len(points) - 1)
-    return [
-        {
-            "lat": p[0],
-            "lng": p[1],
-            "time": (start_dt + timedelta(minutes=int(total_minutes * idx / denom))).isoformat(),
-        }
-        for idx, p in enumerate(points)
-    ]
-
-
-def _make_home_routine(year_month: str, days: list[int]) -> list[dict[str, Any]]:
-    home_lat, home_lng = -23.5615, -46.6559
-    work_lat, work_lng = -23.5874, -46.6821
-    segs: list[dict[str, Any]] = []
-    for day in days:
-        start_night = datetime.fromisoformat(f"{year_month}-{day:02d}T22:00:00-03:00")
-        end_night = start_night + timedelta(hours=9, minutes=30)
-        segs.append(
-            {
-                "kind": "visit",
-                "start": start_night.isoformat(),
-                "end": end_night.isoformat(),
-                "lat": home_lat,
-                "lng": home_lng,
-                "semanticType": "INFERRED_HOME",
-                "placeId": "ChIJ_MOCK_HOME_SP",
-                "probability": 0.97,
-            }
-        )
-        segs.append(
-            {
-                "kind": "visit",
-                "start": f"{year_month}-{day:02d}T09:00:00-03:00",
-                "end": f"{year_month}-{day:02d}T18:00:00-03:00",
-                "lat": work_lat,
-                "lng": work_lng,
-                "semanticType": "INFERRED_WORK",
-                "placeId": "ChIJ_MOCK_WORK_SP",
-                "probability": 0.91,
-            }
-        )
-    return segs
-
-
-def _build_patagonia_segments() -> list[dict[str, Any]]:
-    ruta40_pts = [
-        (-41.1335, -71.3103),  # Bariloche
-        (-41.9645, -71.5335),  # El Bolsón
-        (-42.9141, -71.3195),  # Esquel
-        (-45.7867, -70.2602),  # Río Mayo
-        (-46.5900, -70.9300),  # Perito Moreno
-        (-48.7717, -70.2583),  # Gobernador Gregores
-        (-49.3315, -72.8863),  # El Chaltén
-    ]
-    return [
-        # Outbound flight GRU -> EZE
-        {
-            "kind": "activity",
-            "start": "2025-03-05T08:00:00-03:00",
-            "end": "2025-03-05T11:00:00-03:00",
-            "startLat": -23.4356,
-            "startLng": -46.4731,
-            "endLat": -34.8222,
-            "endLng": -58.5358,
-            "activityType": "FLYING",
-            "distanceMeters": 1715000,
-        },
-        # Buenos Aires visits (matches 2 photos)
-        {
-            "kind": "visit",
-            "start": "2025-03-05T14:00:00-03:00",
-            "end": "2025-03-05T18:30:00-03:00",
-            "lat": -34.6394,
-            "lng": -58.3627,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_BA_CAMINITO",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-03-06T12:00:00-03:00",
-            "end": "2025-03-06T16:00:00-03:00",
-            "lat": -34.5889,
-            "lng": -58.4305,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_BA_PALERMO",
-            "probability": 0.94,
-        },
-        # Flight Buenos Aires (AEP) -> Bariloche (BRC)
-        {
-            "kind": "activity",
-            "start": "2025-03-07T08:30:00-03:00",
-            "end": "2025-03-07T10:55:00-03:00",
-            "startLat": -34.5592,
-            "startLng": -58.4156,
-            "endLat": -41.1512,
-            "endLng": -71.1575,
-            "activityType": "FLYING",
-            "distanceMeters": 1345000,
-        },
-        # Bariloche visits (matches 2 photos)
-        {
-            "kind": "visit",
-            "start": "2025-03-07T12:30:00-03:00",
-            "end": "2025-03-07T17:00:00-03:00",
-            "lat": -41.0725,
-            "lng": -71.4886,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_BARILOCHE_CAMPANARIO",
-            "probability": 0.96,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-03-08T09:30:00-03:00",
-            "end": "2025-03-08T15:00:00-03:00",
-            "lat": -41.0512,
-            "lng": -71.5318,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_BARILOCHE_TRAIL",
-            "probability": 0.94,
-        },
-        # Iconic Ruta 40 road trip: Bariloche -> El Chaltén
-        {
-            "kind": "activity",
-            "start": "2025-03-09T07:30:00-03:00",
-            "end": "2025-03-09T19:30:00-03:00",
-            "startLat": -41.1335,
-            "startLng": -71.3103,
-            "endLat": -49.3315,
-            "endLng": -72.8863,
-            "activityType": "IN_PASSENGER_VEHICLE",
-            "distanceMeters": 965000,
-            "path": _make_path(ruta40_pts, "2025-03-09T07:30:00-03:00", 720),
-        },
-        # El Chaltén visits (matches 2 photos)
-        {
-            "kind": "visit",
-            "start": "2025-03-10T06:00:00-03:00",
-            "end": "2025-03-10T09:00:00-03:00",
-            "lat": -49.3270,
-            "lng": -72.8884,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_CHALTEN_FITZROY",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-03-10T12:00:00-03:00",
-            "end": "2025-03-10T16:30:00-03:00",
-            "lat": -49.2793,
-            "lng": -72.9888,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_CHALTEN_LAGUNA",
-            "probability": 0.95,
-        },
-        # Flight El Calafate (FTE) -> Ushuaia (USH)
-        {
-            "kind": "activity",
-            "start": "2025-03-11T15:00:00-03:00",
-            "end": "2025-03-11T16:25:00-03:00",
-            "startLat": -50.2803,
-            "startLng": -72.0531,
-            "endLat": -54.8433,
-            "endLng": -68.2958,
-            "activityType": "FLYING",
-            "distanceMeters": 685000,
-        },
-        # Ushuaia visits (matches 2 photos)
-        {
-            "kind": "visit",
-            "start": "2025-03-12T10:00:00-03:00",
-            "end": "2025-03-12T14:00:00-03:00",
-            "lat": -54.8712,
-            "lng": -68.1217,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_USHUAIA_LIGHTHOUSE",
-            "probability": 0.93,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-03-13T14:00:00-03:00",
-            "end": "2025-03-13T18:30:00-03:00",
-            "lat": -54.8019,
-            "lng": -68.3030,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_USHUAIA_HARBOR",
-            "probability": 0.96,
-        },
-        # Return flight USH -> GRU
-        {
-            "kind": "activity",
-            "start": "2025-03-14T06:00:00-03:00",
-            "end": "2025-03-14T14:00:00-03:00",
-            "startLat": -54.8433,
-            "startLng": -68.2958,
-            "endLat": -23.4356,
-            "endLng": -46.4731,
-            "activityType": "FLYING",
-            "distanceMeters": 3920000,
-        },
-    ]
-
-
-def _build_italy_segments() -> list[dict[str, Any]]:
-    venice_to_florence = [
-        (45.4408, 12.3155),  # Venice Santa Lucia
-        (45.4064, 11.8768),  # Padua
-        (44.8381, 11.6198),  # Ferrara
-        (44.4949, 11.3426),  # Bologna
-        (43.7764, 11.2486),  # Florence SMN
-    ]
-    florence_to_rome = [
-        (43.7764, 11.2486),  # Florence
-        (43.4633, 11.8796),  # Arezzo
-        (42.7186, 12.1107),  # Orvieto
-        (41.9009, 12.5020),  # Roma Termini
-    ]
-    rome_to_positano = [
-        (41.8902, 12.4922),  # Rome
-        (41.4910, 13.8290),  # Cassino
-        (40.8518, 14.2681),  # Naples
-        (40.6946, 14.4820),  # Castellammare / Sorrento ridge
-        (40.6281, 14.4850),  # Positano
-    ]
-    return [
-        # Outbound flight GRU -> VCE
-        {
-            "kind": "activity",
-            "start": "2025-06-13T18:00:00-03:00",
-            "end": "2025-06-14T11:30:00+02:00",
-            "startLat": -23.4356,
-            "startLng": -46.4731,
-            "endLat": 45.5053,
-            "endLng": 12.3519,
-            "activityType": "FLYING",
-            "distanceMeters": 9680000,
-        },
-        # Venice visits
-        {
-            "kind": "visit",
-            "start": "2025-06-14T18:00:00+02:00",
-            "end": "2025-06-14T21:30:00+02:00",
-            "lat": 45.4380,
-            "lng": 12.3359,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_VENICE_CANAL",
-            "probability": 0.96,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-06-15T10:00:00+02:00",
-            "end": "2025-06-15T14:30:00+02:00",
-            "lat": 45.4854,
-            "lng": 12.4167,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_VENICE_BURANO",
-            "probability": 0.95,
-        },
-        # Frecciarossa Train: Venice -> Florence
-        {
-            "kind": "activity",
-            "start": "2025-06-16T09:25:00+02:00",
-            "end": "2025-06-16T11:39:00+02:00",
-            "startLat": 45.4408,
-            "startLng": 12.3155,
-            "endLat": 43.7764,
-            "endLng": 11.2486,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 256000,
-            "path": _make_path(venice_to_florence, "2025-06-16T09:25:00+02:00", 134),
-        },
-        # Florence visits
-        {
-            "kind": "visit",
-            "start": "2025-06-16T18:30:00+02:00",
-            "end": "2025-06-16T21:30:00+02:00",
-            "lat": 43.7629,
-            "lng": 11.2651,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_FLORENCE_DUOMO",
-            "probability": 0.97,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-06-17T14:00:00+02:00",
-            "end": "2025-06-17T17:30:00+02:00",
-            "lat": 43.7687,
-            "lng": 11.2531,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_FLORENCE_OLTRARNO",
-            "probability": 0.94,
-        },
-        # High-speed train: Florence -> Rome
-        {
-            "kind": "activity",
-            "start": "2025-06-18T10:00:00+02:00",
-            "end": "2025-06-18T11:36:00+02:00",
-            "startLat": 43.7764,
-            "startLng": 11.2486,
-            "endLat": 41.9009,
-            "endLng": 12.5020,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 274000,
-            "path": _make_path(florence_to_rome, "2025-06-18T10:00:00+02:00", 96),
-        },
-        # Rome visits
-        {
-            "kind": "visit",
-            "start": "2025-06-18T16:00:00+02:00",
-            "end": "2025-06-18T19:00:00+02:00",
-            "lat": 41.8902,
-            "lng": 12.4922,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_ROME_COLOSSEUM",
-            "probability": 0.98,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-06-18T20:30:00+02:00",
-            "end": "2025-06-18T22:30:00+02:00",
-            "lat": 41.9009,
-            "lng": 12.4833,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_ROME_TREVI",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-06-19T19:30:00+02:00",
-            "end": "2025-06-19T22:45:00+02:00",
-            "lat": 41.8895,
-            "lng": 12.4694,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_ROME_TRASTEVERE",
-            "probability": 0.94,
-        },
-        # Coastal Drive: Rome -> Positano (Amalfi Coast)
-        {
-            "kind": "activity",
-            "start": "2025-06-20T06:30:00+02:00",
-            "end": "2025-06-20T09:45:00+02:00",
-            "startLat": 41.8902,
-            "startLng": 12.4922,
-            "endLat": 40.6281,
-            "endLng": 14.4850,
-            "activityType": "IN_PASSENGER_VEHICLE",
-            "distanceMeters": 268000,
-            "path": _make_path(rome_to_positano, "2025-06-20T06:30:00+02:00", 195),
-        },
-        # Positano / Amalfi Coast visits
-        {
-            "kind": "visit",
-            "start": "2025-06-20T09:50:00+02:00",
-            "end": "2025-06-20T18:00:00+02:00",
-            "lat": 40.6281,
-            "lng": 14.4850,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_AMALFI_POSITANO",
-            "probability": 0.96,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-06-21T13:00:00+02:00",
-            "end": "2025-06-21T16:30:00+02:00",
-            "lat": 40.6195,
-            "lng": 14.5120,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_AMALFI_BOAT",
-            "probability": 0.92,
-        },
-        # Return flight NAP -> GRU
-        {
-            "kind": "activity",
-            "start": "2025-06-21T21:00:00+02:00",
-            "end": "2025-06-22T06:00:00-03:00",
-            "startLat": 40.8860,
-            "startLng": 14.2908,
-            "endLat": -23.4356,
-            "endLng": -46.4731,
-            "activityType": "FLYING",
-            "distanceMeters": 9420000,
-        },
-    ]
-
-
-def _build_rio_segments() -> list[dict[str, Any]]:
-    ipanema_to_corcovado = [
-        (-22.9866, -43.2044),  # Ipanema
-        (-22.9765, -43.2145),  # Lagoa
-        (-22.9632, -43.2160),  # Jardim Botânico ascent
-        (-22.9519, -43.2105),  # Corcovado
-    ]
-    corcovado_to_sugarloaf = [
-        (-22.9519, -43.2105),  # Corcovado
-        (-22.9482, -43.1920),  # Cosme Velho / Botafogo
-        (-22.9518, -43.1755),  # Botafogo Bay
-        (-22.9550, -43.1645),  # Praia Vermelha
-        (-22.9492, -43.1545),  # Sugarloaf
-    ]
-    return [
-        # Outbound flight CGH -> SDU
-        {
-            "kind": "activity",
-            "start": "2025-09-19T14:30:00-03:00",
-            "end": "2025-09-19T15:35:00-03:00",
-            "startLat": -23.6261,
-            "startLng": -46.6564,
-            "endLat": -22.9105,
-            "endLng": -43.1631,
-            "activityType": "FLYING",
-            "distanceMeters": 366000,
-        },
-        # Stop 1: Ipanema Beach (matches 2 photos at 17:55 & 18:25)
-        {
-            "kind": "visit",
-            "start": "2025-09-19T16:30:00-03:00",
-            "end": "2025-09-20T08:45:00-03:00",
-            "lat": -22.9862,
-            "lng": -43.2036,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_RIO_IPANEMA",
-            "probability": 0.95,
-        },
-        # Car ride: Ipanema -> Corcovado
-        {
-            "kind": "activity",
-            "start": "2025-09-20T09:00:00-03:00",
-            "end": "2025-09-20T09:40:00-03:00",
-            "startLat": -22.9866,
-            "startLng": -43.2044,
-            "endLat": -22.9519,
-            "endLng": -43.2105,
-            "activityType": "IN_PASSENGER_VEHICLE",
-            "distanceMeters": 6200,
-            "path": _make_path(ipanema_to_corcovado, "2025-09-20T09:00:00-03:00", 40),
-        },
-        # Stop 2: Christ the Redeemer / Corcovado (matches 2 photos at 10:35 & 11:45)
-        {
-            "kind": "visit",
-            "start": "2025-09-20T09:45:00-03:00",
-            "end": "2025-09-20T13:00:00-03:00",
-            "lat": -22.9519,
-            "lng": -43.2105,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_RIO_CORCOVADO",
-            "probability": 0.96,
-        },
-        # Car ride: Corcovado -> Sugarloaf & Urca
-        {
-            "kind": "activity",
-            "start": "2025-09-20T15:15:00-03:00",
-            "end": "2025-09-20T15:55:00-03:00",
-            "startLat": -22.9519,
-            "startLng": -43.2105,
-            "endLat": -22.9492,
-            "endLng": -43.1545,
-            "activityType": "IN_PASSENGER_VEHICLE",
-            "distanceMeters": 7400,
-            "path": _make_path(corcovado_to_sugarloaf, "2025-09-20T15:15:00-03:00", 40),
-        },
-        # Stop 3: Sugarloaf & Urca (matches 3 photos)
-        {
-            "kind": "visit",
-            "start": "2025-09-20T16:00:00-03:00",
-            "end": "2025-09-20T19:30:00-03:00",
-            "lat": -22.9492,
-            "lng": -43.1545,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_RIO_SUGARLOAF",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-09-21T09:00:00-03:00",
-            "end": "2025-09-21T12:00:00-03:00",
-            "lat": -22.9550,
-            "lng": -43.1645,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_RIO_PRAIA_VERMELHA",
-            "probability": 0.93,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-09-21T16:30:00-03:00",
-            "end": "2025-09-21T19:00:00-03:00",
-            "lat": -22.9481,
-            "lng": -43.1620,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_RIO_URCA",
-            "probability": 0.94,
-        },
-        # Return flight SDU -> CGH
-        {
-            "kind": "activity",
-            "start": "2025-09-21T20:15:00-03:00",
-            "end": "2025-09-21T21:20:00-03:00",
-            "startLat": -22.9105,
-            "startLng": -43.1631,
-            "endLat": -23.6261,
-            "endLng": -46.6564,
-            "activityType": "FLYING",
-            "distanceMeters": 366000,
-        },
-    ]
-
-
-def _build_japan_segments() -> list[dict[str, Any]]:
-    nrt_to_tokyo_pts = _interpolate_points((35.7720, 140.3929), (35.6595, 139.7004), 8)
-    tokyo_to_hakone_pts = [
-        (35.6909, 139.7003),
-        (35.5308, 139.4426),
-        (35.3315, 139.2770),
-        (35.2562, 139.1558),
-        (35.2324, 139.1069),
-        (35.2046, 139.0254),
-    ]
-    hakone_to_kyoto_pts = [
-        (35.2562, 139.1558),
-        (35.1032, 139.0777),
-        (35.1264, 138.9107),
-        (34.9717, 138.3891),
-        (34.7038, 137.7347),
-        (35.1709, 136.8815),
-        (35.3142, 136.2897),
-        (34.9858, 135.7588),
-    ]
-    kyoto_to_osaka_pts = [
-        (34.9858, 135.7588),
-        (34.9206, 135.6974),
-        (34.8515, 135.6177),
-        (34.7335, 135.5003),
-        (34.7025, 135.4959),
-        (34.6687, 135.5013),
-    ]
-    return [
-        {
-            "kind": "activity",
-            "start": "2025-10-09T01:30:00-03:00",
-            "end": "2025-10-10T15:00:00+09:00",
-            "startLat": -23.4356,
-            "startLng": -46.4731,
-            "endLat": 35.7720,
-            "endLng": 140.3929,
-            "activityType": "FLYING",
-            "distanceMeters": 18530000,
-        },
-        {
-            "kind": "activity",
-            "start": "2025-10-10T15:45:00+09:00",
-            "end": "2025-10-10T17:10:00+09:00",
-            "startLat": 35.7720,
-            "startLng": 140.3929,
-            "endLat": 35.6595,
-            "endLng": 139.7004,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 68500,
-            "path": _make_path(nrt_to_tokyo_pts, "2025-10-10T15:45:00+09:00", 85),
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-10T17:30:00+09:00",
-            "end": "2025-10-10T21:00:00+09:00",
-            "lat": 35.6595,
-            "lng": 139.7004,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_TOKYO_SHIBUYA",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-11T08:45:00+09:00",
-            "end": "2025-10-11T12:15:00+09:00",
-            "lat": 35.7148,
-            "lng": 139.7967,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_TOKYO_SENSOJI",
-            "probability": 0.96,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-12T19:15:00+09:00",
-            "end": "2025-10-12T21:30:00+09:00",
-            "lat": 35.6930,
-            "lng": 139.6996,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_TOKYO_SHINJUKU",
-            "probability": 0.93,
-        },
-        {
-            "kind": "activity",
-            "start": "2025-10-13T08:30:00+09:00",
-            "end": "2025-10-13T10:40:00+09:00",
-            "startLat": 35.6909,
-            "startLng": 139.7003,
-            "endLat": 35.2046,
-            "endLng": 139.0254,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 87400,
-            "path": _make_path(tokyo_to_hakone_pts, "2025-10-13T08:30:00+09:00", 130),
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-13T10:50:00+09:00",
-            "end": "2025-10-13T14:30:00+09:00",
-            "lat": 35.2046,
-            "lng": 139.0254,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_HAKONE_ASHI",
-            "probability": 0.94,
-        },
-        {
-            "kind": "timelinePath",
-            "start": "2025-10-13T15:20:00+09:00",
-            "end": "2025-10-13T16:10:00+09:00",
-            "path": [
-                {"lat": 35.2280, "lng": 139.0290, "time": "2025-10-13T15:20:00+09:00"},
-                {"lat": 35.2392, "lng": 139.0428, "time": "2025-10-13T15:35:00+09:00"},
-                {"lat": 35.2492, "lng": 139.0548, "time": "2025-10-13T15:55:00+09:00"},
-                {"lat": 35.2508, "lng": 139.0642, "time": "2025-10-13T16:10:00+09:00"},
-            ],
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-13T17:00:00+09:00",
-            "end": "2025-10-14T10:30:00+09:00",
-            "lat": 35.2481,
-            "lng": 139.0596,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_HAKONE_GORA",
-            "probability": 0.93,
-        },
-        {
-            "kind": "activity",
-            "start": "2025-10-14T12:00:00+09:00",
-            "end": "2025-10-14T14:25:00+09:00",
-            "startLat": 35.2562,
-            "startLng": 139.1558,
-            "endLat": 34.9858,
-            "endLng": 135.7588,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 368000,
-            "path": _make_path(hakone_to_kyoto_pts, "2025-10-14T12:00:00+09:00", 145),
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-15T07:00:00+09:00",
-            "end": "2025-10-15T10:30:00+09:00",
-            "lat": 34.9671,
-            "lng": 135.7727,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_KYOTO_FUSHIMI",
-            "probability": 0.97,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-16T09:30:00+09:00",
-            "end": "2025-10-16T12:45:00+09:00",
-            "lat": 35.0170,
-            "lng": 135.6713,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_KYOTO_ARASHIYAMA",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-16T16:45:00+09:00",
-            "end": "2025-10-16T20:15:00+09:00",
-            "lat": 35.0037,
-            "lng": 135.7756,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_KYOTO_GION",
-            "probability": 0.94,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-17T10:30:00+09:00",
-            "end": "2025-10-17T13:00:00+09:00",
-            "lat": 35.0394,
-            "lng": 135.7292,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_KYOTO_KINKAKUJI",
-            "probability": 0.96,
-        },
-        {
-            "kind": "activity",
-            "start": "2025-10-18T14:00:00+09:00",
-            "end": "2025-10-18T14:50:00+09:00",
-            "startLat": 34.9858,
-            "startLng": 135.7588,
-            "endLat": 34.6687,
-            "endLng": 135.5013,
-            "activityType": "IN_TRAIN",
-            "distanceMeters": 46500,
-            "path": _make_path(kyoto_to_osaka_pts, "2025-10-18T14:00:00+09:00", 50),
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-18T18:00:00+09:00",
-            "end": "2025-10-18T22:00:00+09:00",
-            "lat": 34.6687,
-            "lng": 135.5013,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_OSAKA_DOTONBORI",
-            "probability": 0.96,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-19T09:45:00+09:00",
-            "end": "2025-10-19T12:15:00+09:00",
-            "lat": 34.6873,
-            "lng": 135.5262,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_OSAKA_CASTLE",
-            "probability": 0.95,
-        },
-        {
-            "kind": "visit",
-            "start": "2025-10-19T12:45:00+09:00",
-            "end": "2025-10-19T14:15:00+09:00",
-            "lat": 34.6659,
-            "lng": 135.5063,
-            "semanticType": "UNKNOWN",
-            "placeId": "ChIJ_MOCK_OSAKA_KUROMON",
-            "probability": 0.92,
-        },
-        {
-            "kind": "activity",
-            "start": "2025-10-19T18:30:00+09:00",
-            "end": "2025-10-20T09:15:00-03:00",
-            "startLat": 34.4320,
-            "startLng": 135.2304,
-            "endLat": -23.4356,
-            "endLng": -46.4731,
-            "activityType": "FLYING",
-            "distanceMeters": 18890000,
-        },
-    ]
-
-
-def serialize_android_timeline(canonical: list[dict[str, Any]]) -> dict[str, Any]:
-    semantic_segments: list[dict[str, Any]] = []
-    for seg in canonical:
-        if seg["kind"] == "visit":
-            semantic_segments.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "visit": {
-                        "hierarchyLevel": 0,
-                        "probability": seg["probability"],
-                        "topCandidate": {
-                            "placeId": seg["placeId"],
-                            "semanticType": seg["semanticType"],
-                            "probability": seg["probability"],
-                            "placeLocation": {"latLng": f"{seg['lat']}°, {seg['lng']}°"},
-                        },
-                    },
-                }
-            )
-        elif seg["kind"] == "activity":
-            semantic_segments.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "activity": {
-                        "start": {"latLng": f"{seg['startLat']}°, {seg['startLng']}°"},
-                        "end": {"latLng": f"{seg['endLat']}°, {seg['endLng']}°"},
-                        "distanceMeters": seg["distanceMeters"],
-                        "topCandidate": {"type": seg["activityType"], "probability": 0.94},
-                    },
-                }
-            )
-            if "path" in seg:
-                semantic_segments.append(
-                    {
-                        "startTime": seg["start"],
-                        "endTime": seg["end"],
-                        "timelinePath": [
-                            {"point": f"{pt['lat']}°, {pt['lng']}°", "time": pt["time"]}
-                            for pt in seg["path"]
-                        ],
-                    }
-                )
-        elif seg["kind"] == "timelinePath":
-            semantic_segments.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "timelinePath": [
-                        {"point": f"{pt['lat']}°, {pt['lng']}°", "time": pt["time"]}
-                        for pt in seg["path"]
-                    ],
-                }
-            )
-
-    return {
-        "semanticSegments": semantic_segments,
-        "rawSignals": [],
-        "userLocationProfile": {
-            "frequentPlaces": [
-                {
-                    "placeId": "ChIJ_MOCK_HOME_SP",
-                    "placeLocation": "-23.5615°, -46.6559°",
-                    "label": "HOME",
-                },
-                {
-                    "placeId": "ChIJ_MOCK_WORK_SP",
-                    "placeLocation": "-23.5874°, -46.6821°",
-                    "label": "WORK",
-                },
-            ]
-        },
-    }
-
-
-def serialize_ios_timeline(canonical: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    entries: list[dict[str, Any]] = []
-    for seg in canonical:
-        if seg["kind"] == "visit":
-            entries.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "visit": {
-                        "hierarchyLevel": "0",
-                        "probability": str(seg["probability"]),
-                        "topCandidate": {
-                            "placeID": seg["placeId"],
-                            "semanticType": seg["semanticType"],
-                            "probability": str(seg["probability"]),
-                            "placeLocation": f"geo:{seg['lat']},{seg['lng']}",
-                        },
-                    },
-                }
-            )
-        elif seg["kind"] == "activity":
-            entries.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "activity": {
-                        "start": f"geo:{seg['startLat']},{seg['startLng']}",
-                        "end": f"geo:{seg['endLat']},{seg['endLng']}",
-                        "distanceMeters": str(seg["distanceMeters"]),
-                        "topCandidate": {"type": seg["activityType"], "probability": "0.94"},
-                    },
-                }
-            )
-            if "path" in seg:
-                start_dt = datetime.fromisoformat(seg["start"])
-                entries.append(
-                    {
-                        "startTime": seg["start"],
-                        "endTime": seg["end"],
-                        "timelinePath": [
-                            {
-                                "point": f"geo:{pt['lat']},{pt['lng']}",
-                                "durationMinutesOffsetFromStartTime": str(
-                                    int(
-                                        (datetime.fromisoformat(pt["time"]) - start_dt).total_seconds()
-                                        // 60
-                                    )
-                                ),
-                            }
-                            for pt in seg["path"]
-                        ],
-                    }
-                )
-        elif seg["kind"] == "timelinePath":
-            start_dt = datetime.fromisoformat(seg["start"])
-            entries.append(
-                {
-                    "startTime": seg["start"],
-                    "endTime": seg["end"],
-                    "timelinePath": [
-                        {
-                            "point": f"geo:{pt['lat']},{pt['lng']}",
-                            "durationMinutesOffsetFromStartTime": str(
-                                int(
-                                    (datetime.fromisoformat(pt["time"]) - start_dt).total_seconds()
-                                    // 60
-                                )
-                            ),
-                        }
-                        for pt in seg["path"]
-                    ],
-                }
-            )
-
-    return entries
-
 
 def build_takeout_sidecar(spec: PhotoSpec) -> dict[str, Any]:
     dt_utc = datetime.fromisoformat(spec.taken_at_iso).astimezone(timezone.utc)
@@ -1888,13 +969,6 @@ def resolve_source_jpeg(trip_slug: str, spec: PhotoSpec) -> bytes:
 
 
 def main() -> None:
-    trip_segments_map: dict[str, list[dict[str, Any]]] = {
-        "patagonia-roadtrip": _build_patagonia_segments(),
-        "italy-classic": _build_italy_segments(),
-        "rio-weekend": _build_rio_segments(),
-        "japan-autumn": _build_japan_segments(),
-    }
-
     # Pre-read all source JPEGs into memory before writing output folders
     loaded_by_trip: dict[str, dict[str, bytes]] = {}
     for trip in TRIPS:
@@ -1902,7 +976,6 @@ def main() -> None:
             spec.filename: resolve_source_jpeg(trip.slug, spec) for spec in trip.photos
         }
 
-    TIMELINES_DIR.mkdir(parents=True, exist_ok=True)
     TRIPS_DIR.mkdir(parents=True, exist_ok=True)
 
     # 1. Build per-trip artifacts under mock-data/trips/<slug>/
@@ -1943,18 +1016,8 @@ def main() -> None:
                     json.dumps(build_takeout_sidecar(spec), indent=2),
                 )
 
-        # Per-trip quick itinerary & standalone Android/iOS timelines
+        # Per-trip quick itinerary
         (tdir / "quick-itinerary.txt").write_text(trip.quick_itinerary, encoding="utf-8")
-
-        trip_segs = trip_segments_map[trip.slug]
-        (tdir / "timeline-android.json").write_text(
-            json.dumps(serialize_android_timeline(trip_segs), indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
-        (tdir / "timeline-ios.json").write_text(
-            json.dumps(serialize_ios_timeline(trip_segs), indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
 
         # Preserve legacy top-level Japan paths for backwards compatibility
         if trip.slug == "japan-autumn":
@@ -1972,10 +1035,10 @@ def main() -> None:
 
         unique_stops = []
         seen_stops = set()
-        for p in trip.photos:
-            if p.stop_id not in seen_stops:
-                seen_stops.add(p.stop_id)
-                unique_stops.append(p.stop_name)
+        for p_spec in trip.photos:
+            if p_spec.stop_id not in seen_stops:
+                seen_stops.add(p_spec.stop_id)
+                unique_stops.append(p_spec.stop_name)
 
         trip_meta = {
             "slug": trip.slug,
@@ -1987,7 +1050,7 @@ def main() -> None:
             "stopNames": unique_stops,
             "photoCount": len(trip.photos),
             "coverFilename": trip.photos[0].filename,
-            "filenames": [p.filename for p in trip.photos],
+            "filenames": [p_spec.filename for p_spec in trip.photos],
         }
         (tdir / "metadata.json").write_text(
             json.dumps(trip_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -1999,39 +1062,9 @@ def main() -> None:
             f"stops: {' → '.join(unique_stops)}"
         )
 
-    # 2. Compile combined 2025 master Android & iOS Timeline.json (Home + ALL 4 Trips!)
-    master_canonical: list[dict[str, Any]] = []
-    master_canonical.extend(_make_home_routine("2025-02", [24, 25, 26, 27, 28]))
-    master_canonical.extend(trip_segments_map["patagonia-roadtrip"])
-    master_canonical.extend(_make_home_routine("2025-04", [10, 11, 12, 13, 14]))
-    master_canonical.extend(_make_home_routine("2025-06", [8, 9, 10, 11]))
-    master_canonical.extend(trip_segments_map["italy-classic"])
-    master_canonical.extend(_make_home_routine("2025-07", [10, 11, 12]))
-    master_canonical.extend(_make_home_routine("2025-09", [12, 13, 14, 15, 16, 17]))
-    master_canonical.extend(trip_segments_map["rio-weekend"])
-    master_canonical.extend(_make_home_routine("2025-09", [24, 26, 28]))
-    master_canonical.extend(trip_segments_map["japan-autumn"])
-    master_canonical.extend(_make_home_routine("2025-10", [22, 23, 24]))
-
-    (TIMELINES_DIR / "timeline-android.json").write_text(
-        json.dumps(serialize_android_timeline(master_canonical), indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    (TIMELINES_DIR / "timeline-ios.json").write_text(
-        json.dumps(serialize_ios_timeline(master_canonical), indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-
-    # 3. Write combined catalog + ground-truth expectations JSON
+    # 2. Write combined catalog + ground-truth expectations JSON
     ground_truth = {
         "tripTitle": "Autumn in Japan 2025",
-        "expectedHome": {"lat": -23.5615, "lng": -46.6559, "city": "São Paulo"},
-        "expectedDetectedTrips": [
-            {"slug": "japan-autumn", "startDate": "2025-10-10", "endDate": "2025-10-19", "destination": "Japan"},
-            {"slug": "rio-weekend", "startDate": "2025-09-19", "endDate": "2025-09-21", "destination": "Rio de Janeiro"},
-            {"slug": "italy-classic", "startDate": "2025-06-14", "endDate": "2025-06-21", "destination": "Italy"},
-            {"slug": "patagonia-roadtrip", "startDate": "2025-03-05", "endDate": "2025-03-13", "destination": "Patagonia"},
-        ],
         "trips": catalog_manifest,
         # Preserve top-level Japan photo specs for backward compatibility
         "photos": [
@@ -2044,7 +1077,6 @@ def main() -> None:
                 "width": s.width,
                 "height": s.height,
                 "isBurstDuplicate": s.crop_burst,
-                "expectedTimelineMatchType": s.match_type_expected,
             }
             for s in JAPAN_PHOTOS
         ],
@@ -2060,7 +1092,6 @@ def main() -> None:
                     "width": s.width,
                     "height": s.height,
                     "isBurstDuplicate": s.crop_burst,
-                    "expectedTimelineMatchType": s.match_type_expected,
                 }
                 for s in trip.photos
             ]
@@ -2070,7 +1101,7 @@ def main() -> None:
     (MOCK_DIR / "expected-ground-truth.json").write_text(
         json.dumps(ground_truth, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
-    print(f"Master timelines built with {len(master_canonical)} canonical segments (Home + 4 Trips).")
+    print(f"Generated 4 mock trips ({sum(len(t.photos) for t in TRIPS)} photos) cleanly.")
 
 
 if __name__ == "__main__":

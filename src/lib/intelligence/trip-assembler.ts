@@ -1,4 +1,3 @@
-import type { NormalizedTimeline } from '@/types/timeline';
 import {
   DEFAULT_TRIP_SETTINGS,
   type GeoPoint,
@@ -10,7 +9,6 @@ import {
 import { reverseGeocode } from './geocoder';
 import { buildRouteLegs } from './route-builder';
 import { bucketPhotosIntoStopsByDate, clusterIntoStops } from './stop-clustering';
-import { enrichPhotosWithTimeline } from './timestamp-matcher';
 
 export interface ManualStopDraft {
   name: string;
@@ -25,8 +23,8 @@ export interface AssembleTripInput {
   tripId: string;
   title?: string;
   photos: PhotoAsset[];
-  timeline?: NormalizedTimeline | null;
   manualStops?: ManualStopDraft[];
+  preferredModes?: Partial<Record<number, TransportMode>>;
   allowNetworkGeocoding?: boolean;
 }
 
@@ -61,20 +59,16 @@ function generateDefaultTitle(stops: TripStop[]): string {
 
 /**
  * Unified Trip Intelligence Assembler:
- * Combines any subset of geotagged photos, no-GPS photos, Google Maps Timeline.json,
- * and manually entered stops into a ready-to-render `TripProject`.
+ * Combines geotagged photos (EXIF / Takeout sidecars), no-GPS photos, and manually
+ * entered stops into a ready-to-render `TripProject`.
  */
 export async function assembleTripProject(input: AssembleTripInput): Promise<TripProject> {
   const now = Date.now();
-
-  // 1. Enrich GPS-less photos via Timeline timestamp correlation if Timeline is present
-  const enrichedPhotos = input.timeline
-    ? enrichPhotosWithTimeline(input.photos, input.timeline)
-    : [...input.photos];
+  const photos = [...input.photos];
 
   let stops: TripStop[] = [];
   let unplacedPhotoIds: string[] = [];
-  const preferredModes: Partial<Record<number, TransportMode>> = {};
+  const preferredModes: Partial<Record<number, TransportMode>> = { ...input.preferredModes };
 
   if (input.manualStops && input.manualStops.length > 0) {
     // Manual Quick Stop & Date mode
@@ -96,15 +90,12 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
       };
     });
 
-    const bucketed = bucketPhotosIntoStopsByDate(seedStops, enrichedPhotos);
+    const bucketed = bucketPhotosIntoStopsByDate(seedStops, photos);
     stops = bucketed.stops;
     unplacedPhotoIds = bucketed.unplacedPhotoIds;
   } else {
-    // Automatic spatio-temporal clustering from photo GPS and/or Timeline visits
-    const clustered = clusterIntoStops({
-      photos: enrichedPhotos,
-      visits: input.timeline?.visits,
-    });
+    // Automatic spatio-temporal clustering from photo EXIF / Takeout GPS coordinates
+    const clustered = clusterIntoStops({ photos });
     stops = clustered.stops;
     unplacedPhotoIds = clustered.unplacedPhotoIds;
 
@@ -123,10 +114,10 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
     }
   }
 
-  // 2. Build animated route legs connecting consecutive stops
-  const legs = buildRouteLegs(stops, input.timeline, preferredModes);
+  // Build animated route legs connecting consecutive stops
+  const legs = buildRouteLegs(stops, preferredModes);
 
-  // 3. Assemble final TripProject
+  // Assemble final TripProject
   const title = input.title?.trim() || generateDefaultTitle(stops);
   const subtitle = formatSubtitle(stops);
 
@@ -137,7 +128,7 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
     subtitle,
     createdAtMs: now,
     updatedAtMs: now,
-    photos: enrichedPhotos,
+    photos,
     stops,
     legs,
     unplacedPhotoIds,

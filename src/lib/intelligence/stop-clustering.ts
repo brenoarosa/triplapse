@@ -1,11 +1,9 @@
 import { computeBoundsDiagonalKm, haversineKm, medianGeoPoint } from '@/lib/geo/math';
-import type { TimelineVisit } from '@/types/timeline';
 import type { GeoPoint, PhotoAsset, TripStop } from '@/types/trip';
 import { curateStopPhotos } from './photo-curator';
 
 export interface StopClusterInput {
   photos: PhotoAsset[];
-  visits?: TimelineVisit[];
   overrideRadiusKm?: number;
 }
 
@@ -32,9 +30,9 @@ export function computeAdaptiveClusterRadiusKm(points: GeoPoint[]): number {
 }
 
 /**
- * Group chronologically ordered geotagged photos (and optional Timeline visits) into
- * ordered itinerary stops. Preserves chronology so returning to an origin city creates
- * a separate final stop rather than scrambling order.
+ * Group chronologically ordered geotagged photos into ordered itinerary stops.
+ * Preserves chronology so returning to an origin city creates a separate final stop
+ * rather than scrambling order. Photos lacking GPS are returned in `unplacedPhotoIds`.
  */
 export function clusterIntoStops(input: StopClusterInput): {
   stops: TripStop[];
@@ -48,61 +46,34 @@ export function clusterIntoStops(input: StopClusterInput): {
     .filter((p) => p.location === null)
     .map((p) => p.id);
 
-  // Build chronological evidence items: prefer photos, supplement with timeline visits if no photos
-  type Evidence = { timeMs: number; location: GeoPoint; photo?: PhotoAsset };
-  const evidence: Evidence[] = locatedPhotos.map((p, idx) => ({
-    timeMs: p.takenAtMs ?? idx * 1000,
-    location: p.location,
-    photo: p,
-  }));
-
-  if (evidence.length === 0 && input.visits && input.visits.length > 0) {
-    for (const v of input.visits) {
-      evidence.push({ timeMs: v.startMs, location: v.location });
-    }
-  }
-
-  if (evidence.length === 0) {
+  if (locatedPhotos.length === 0) {
     return { stops: [], unplacedPhotoIds };
   }
 
-  const allPoints = evidence.map((e) => e.location);
+  const allPoints = locatedPhotos.map((p) => p.location);
   const radiusKm = input.overrideRadiusKm ?? computeAdaptiveClusterRadiusKm(allPoints);
 
   const clusters: RawCluster[] = [];
 
-  for (const item of evidence) {
+  for (let i = 0; i < locatedPhotos.length; i++) {
+    const photo = locatedPhotos[i];
+    const timeMs = photo.takenAtMs ?? i * 1000;
     const active = clusters[clusters.length - 1];
-    if (active && haversineKm(active.centroid, item.location) <= radiusKm) {
-      active.points.push(item.location);
-      if (item.photo) active.photos.push(item.photo);
-      active.startMs = Math.min(active.startMs, item.timeMs);
-      active.endMs = Math.max(active.endMs, item.timeMs);
+
+    if (active && haversineKm(active.centroid, photo.location) <= radiusKm) {
+      active.points.push(photo.location);
+      active.photos.push(photo);
+      active.startMs = Math.min(active.startMs, timeMs);
+      active.endMs = Math.max(active.endMs, timeMs);
       active.centroid = medianGeoPoint(active.points);
     } else {
       clusters.push({
-        points: [item.location],
-        photos: item.photo ? [item.photo] : [],
-        startMs: item.timeMs,
-        endMs: item.timeMs,
-        centroid: { ...item.location },
+        points: [photo.location],
+        photos: [photo],
+        startMs: timeMs,
+        endMs: timeMs,
+        centroid: { ...photo.location },
       });
-    }
-  }
-
-  // Also absorb matching Timeline visit end times into overlapping clusters so date spans reflect overnight stays
-  if (input.visits && input.visits.length > 0) {
-    for (const cluster of clusters) {
-      for (const v of input.visits) {
-        if (
-          haversineKm(cluster.centroid, v.location) <= radiusKm &&
-          v.endMs >= cluster.startMs - 18 * 3600_000 &&
-          v.startMs <= cluster.endMs + 18 * 3600_000
-        ) {
-          cluster.startMs = Math.min(cluster.startMs, v.startMs);
-          cluster.endMs = Math.max(cluster.endMs, v.endMs);
-        }
-      }
     }
   }
 
@@ -125,7 +96,9 @@ export function clusterIntoStops(input: StopClusterInput): {
 }
 
 /**
- * Bucket photos that have timestamps (but no GPS) into pre-defined stops using each stop's date range.
+ * Bucket photos that have timestamps (but no GPS) into manually defined stops using each
+ * stop's local date range. Photos without timestamps or outside all date bounds stay in
+ * `unplacedPhotoIds` for one-click assignment in the Studio.
  */
 export function bucketPhotosIntoStopsByDate(
   stops: TripStop[],
@@ -141,7 +114,6 @@ export function bucketPhotosIntoStopsByDate(
 
   for (const photo of sortedPhotos) {
     if (photo.takenAtMs === null) continue;
-    // Allow generous ±12h margin for timezone differences between local EXIF and UTC date bounds
     let bestStop: TripStop | null = null;
     let bestDist = Infinity;
 

@@ -72,8 +72,8 @@ export default function HomePage() {
         <div className="mb-4">
           <h2 className="font-display text-lg font-semibold text-white">Create a Trip Video</h2>
           <p className="text-sm text-slate-400">
-            Drop geotagged photos, an album ZIP, or pair any photos with your Google Maps{' '}
-            <code className="text-sky-300">Timeline.json</code>.
+            Drop geotagged photos or an album ZIP — or define stops manually and arrange photos &amp;
+            pins right in the Studio.
           </p>
         </div>
         <ImportWizard onTripCreated={refreshTrips} />

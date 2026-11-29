@@ -1,36 +1,5 @@
 {
   "tripTitle": "Autumn in Japan 2025",
-  "expectedHome": {
-    "lat": -23.5615,
-    "lng": -46.6559,
-    "city": "São Paulo"
-  },
-  "expectedDetectedTrips": [
-    {
-      "slug": "japan-autumn",
-      "startDate": "2025-10-10",
-      "endDate": "2025-10-19",
-      "destination": "Japan"
-    },
-    {
-      "slug": "rio-weekend",
-      "startDate": "2025-09-19",
-      "endDate": "2025-09-21",
-      "destination": "Rio de Janeiro"
-    },
-    {
-      "slug": "italy-classic",
-      "startDate": "2025-06-14",
-      "endDate": "2025-06-21",
-      "destination": "Italy"
-    },
-    {
-      "slug": "patagonia-roadtrip",
-      "startDate": "2025-03-05",
-      "endDate": "2025-03-13",
-      "destination": "Patagonia"
-    }
-  ],
   "trips": [
     {
       "slug": "japan-autumn",
@@ -169,8 +138,7 @@
       "lng": 139.7004,
       "width": 1200,
       "height": 900,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251011_094210_tokyo_sensoji.jpg",
@@ -180,8 +148,7 @@
       "lng": 139.7967,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251012_201105_tokyo_ramen.jpg",
@@ -191,8 +158,7 @@
       "lng": 139.6996,
       "width": 1080,
       "height": 1080,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251013_113018_hakone_fuji.jpg",
@@ -202,8 +168,7 @@
       "lng": 139.0254,
       "width": 1200,
       "height": 900,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251013_154500_hakone_autumn.jpg",
@@ -213,8 +178,7 @@
       "lng": 139.0488,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-interpolated"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251015_073512_kyoto_fushimi.jpg",
@@ -224,8 +188,7 @@
       "lng": 135.7727,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251015_073520_kyoto_fushimi_burst.jpg",
@@ -235,8 +198,7 @@
       "lng": 135.7728,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": true,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": true
     },
     {
       "filename": "IMG_20251016_101540_kyoto_bamboo.jpg",
@@ -246,8 +208,7 @@
       "lng": 135.6713,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251016_174822_kyoto_gion.jpg",
@@ -257,8 +218,7 @@
       "lng": 135.7756,
       "width": 1200,
       "height": 900,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251017_112000_kyoto_kinkakuji.jpg",
@@ -268,8 +228,7 @@
       "lng": 135.7292,
       "width": 1200,
       "height": 900,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251018_193045_osaka_dotonbori.jpg",
@@ -279,8 +238,7 @@
       "lng": 135.5013,
       "width": 1200,
       "height": 900,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251019_104512_osaka_castle.jpg",
@@ -290,8 +248,7 @@
       "lng": 135.5262,
       "width": 900,
       "height": 1200,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     },
     {
       "filename": "IMG_20251019_131530_osaka_takoyaki.jpg",
@@ -301,8 +258,7 @@
       "lng": 135.5063,
       "width": 1080,
       "height": 1080,
-      "isBurstDuplicate": false,
-      "expectedTimelineMatchType": "timeline-exact"
+      "isBurstDuplicate": false
     }
   ],
   "allPhotosByTrip": {
@@ -316,8 +272,7 @@
         "lng": 139.7004,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251011_094210_tokyo_sensoji.jpg",
@@ -328,8 +283,7 @@
         "lng": 139.7967,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251012_201105_tokyo_ramen.jpg",
@@ -340,8 +294,7 @@
         "lng": 139.6996,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251013_113018_hakone_fuji.jpg",
@@ -352,8 +305,7 @@
         "lng": 139.0254,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251013_154500_hakone_autumn.jpg",
@@ -364,8 +316,7 @@
         "lng": 139.0488,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-interpolated"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251015_073512_kyoto_fushimi.jpg",
@@ -376,8 +327,7 @@
         "lng": 135.7727,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251015_073520_kyoto_fushimi_burst.jpg",
@@ -388,8 +338,7 @@
         "lng": 135.7728,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": true,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": true
       },
       {
         "filename": "IMG_20251016_101540_kyoto_bamboo.jpg",
@@ -400,8 +349,7 @@
         "lng": 135.6713,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251016_174822_kyoto_gion.jpg",
@@ -412,8 +360,7 @@
         "lng": 135.7756,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251017_112000_kyoto_kinkakuji.jpg",
@@ -424,8 +371,7 @@
         "lng": 135.7292,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251018_193045_osaka_dotonbori.jpg",
@@ -436,8 +382,7 @@
         "lng": 135.5013,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251019_104512_osaka_castle.jpg",
@@ -448,8 +393,7 @@
         "lng": 135.5262,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20251019_131530_osaka_takoyaki.jpg",
@@ -460,8 +404,7 @@
         "lng": 135.5063,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       }
     ],
     "italy-classic": [
@@ -474,8 +417,7 @@
         "lng": 12.3359,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250615_111530_venice_burano.jpg",
@@ -486,8 +428,7 @@
         "lng": 12.4167,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250616_201500_florence_duomo.jpg",
@@ -498,8 +439,7 @@
         "lng": 11.2651,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250617_152045_florence_gelato.jpg",
@@ -510,8 +450,7 @@
         "lng": 11.2531,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250618_174012_rome_colosseum.jpg",
@@ -522,8 +461,7 @@
         "lng": 12.4922,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250618_211805_rome_trevi.jpg",
@@ -534,8 +472,7 @@
         "lng": 12.4833,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250619_204530_rome_pasta.jpg",
@@ -546,8 +483,7 @@
         "lng": 12.4694,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250620_102218_amalfi_positano.jpg",
@@ -558,8 +494,7 @@
         "lng": 14.485,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250621_143500_amalfi_boat.jpg",
@@ -570,8 +505,7 @@
         "lng": 14.512,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       }
     ],
     "patagonia-roadtrip": [
@@ -584,8 +518,7 @@
         "lng": -58.3627,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250306_132010_ba_empanadas.jpg",
@@ -596,8 +529,7 @@
         "lng": -58.4305,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250307_141545_bariloche_lake.jpg",
@@ -608,8 +540,7 @@
         "lng": -71.4886,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250308_105012_bariloche_trail.jpg",
@@ -620,8 +551,7 @@
         "lng": -71.5318,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250310_071230_chalten_fitzroy.jpg",
@@ -632,8 +562,7 @@
         "lng": -72.8884,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250310_134500_chalten_lagoon.jpg",
@@ -644,8 +573,7 @@
         "lng": -72.9888,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250312_113018_ushuaia_lighthouse.jpg",
@@ -656,8 +584,7 @@
         "lng": -68.1217,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250313_162040_ushuaia_harbor.jpg",
@@ -668,8 +595,7 @@
         "lng": -68.303,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       }
     ],
     "rio-weekend": [
@@ -682,8 +608,7 @@
         "lng": -43.2044,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250919_182510_rio_caipirinha.jpg",
@@ -694,8 +619,7 @@
         "lng": -43.2028,
         "width": 1080,
         "height": 1080,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250920_103540_rio_corcovado.jpg",
@@ -706,8 +630,7 @@
         "lng": -43.2105,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250920_114515_rio_tijuca.jpg",
@@ -718,8 +641,7 @@
         "lng": -43.2118,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250920_173010_rio_sugarloaf.jpg",
@@ -730,8 +652,7 @@
         "lng": -43.1545,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250921_095000_rio_praia_vermelha.jpg",
@@ -742,8 +663,7 @@
         "lng": -43.1645,
         "width": 900,
         "height": 1200,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       },
       {
         "filename": "IMG_20250921_174025_rio_urca.jpg",
@@ -754,8 +674,7 @@
         "lng": -43.162,
         "width": 1200,
         "height": 900,
-        "isBurstDuplicate": false,
-        "expectedTimelineMatchType": "timeline-exact"
+        "isBurstDuplicate": false
       }
     ]
   }

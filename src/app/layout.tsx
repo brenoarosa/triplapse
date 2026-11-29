@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'Travel Ticks — Animated 3D Map Trip Video Creator',
   description:
-    'Turn trip photos and Google Maps timelines into shareable 3D map animation videos with photo collage popups — rendered 100% locally in your browser.',
+    'Turn trip photos and custom map itineraries into shareable 3D map animation videos with photo collage popups — rendered 100% locally in your browser.',
 };
 
 export default function RootLayout({

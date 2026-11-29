@@ -8,8 +8,6 @@ import {
   FileArchive,
   ImagePlus,
   Loader2,
-  MapPin,
-  Route,
   Sparkles,
   Trash2,
   Upload,
@@ -29,16 +27,12 @@ import {
   dateIsoToLocalRangeMs,
   parseQuickItineraryText,
 } from '@/lib/ingestion/quick-itinerary';
-import { parseGoogleTimelineJson, sliceTimeline } from '@/lib/ingestion/timeline-parser';
-import { detectTripsFromTimeline } from '@/lib/ingestion/trip-detector';
 import { extractPhotosFromZip } from '@/lib/ingestion/zip-importer';
 import { searchPlaces } from '@/lib/intelligence/geocoder';
 import { assembleTripProject, type ManualStopDraft } from '@/lib/intelligence/trip-assembler';
 import { saveAssetBlob, saveTrip } from '@/lib/storage/db';
 import { importTripBackupZip } from '@/lib/storage/project-io';
-import type { DetectedTrip, NormalizedTimeline } from '@/types/timeline';
 import type { GeoPoint, PhotoAsset, TransportMode } from '@/types/trip';
-import { TimelineGuide } from './TimelineGuide';
 
 interface StagedPhoto {
   photo: PhotoAsset;
@@ -63,12 +57,6 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   const [stagedPhotos, setStagedPhotos] = useState<StagedPhoto[]>([]);
   const [photoStatus, setPhotoStatus] = useState<string | null>(null);
 
-  const [timeline, setTimeline] = useState<NormalizedTimeline | null>(null);
-  const [timelineFilename, setTimelineFilename] = useState<string | null>(null);
-  const [detectedTrips, setDetectedTrips] = useState<DetectedTrip[]>([]);
-  const [selectedDetectedTripId, setSelectedDetectedTripId] = useState<string | null>(null);
-
-  const [showQuickBuilder, setShowQuickBuilder] = useState(false);
   const [quickText, setQuickText] = useState('');
   const [quickStops, setQuickStops] = useState<QuickStopRow[]>([]);
   const [parsingQuick, setParsingQuick] = useState(false);
@@ -77,7 +65,6 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const timelineInputRef = useRef<HTMLInputElement>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
   const gpsPhotoCount = stagedPhotos.filter((s) => s.photo.location !== null).length;
@@ -156,30 +143,6 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     }
   }
 
-  async function handleTimelineFile(fileList: FileList | null) {
-    const file = fileList?.[0];
-    if (!file) return;
-    setErrorMsg(null);
-    setBusyMessage(`Parsing ${file.name} locally…`);
-    try {
-      const text = await file.text();
-      const raw = JSON.parse(text);
-      const parsed = parseGoogleTimelineJson(raw);
-      const trips = detectTripsFromTimeline(parsed);
-
-      setTimeline(parsed);
-      setTimelineFilename(file.name);
-      setDetectedTrips(trips);
-      setSelectedDetectedTripId(trips[0]?.id ?? null);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Could not parse Google Maps Timeline JSON.'
-      );
-    } finally {
-      setBusyMessage(null);
-    }
-  }
-
   async function handleParseQuickText() {
     if (!quickText.trim()) return;
     setParsingQuick(true);
@@ -229,13 +192,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   async function handleGenerateTrip() {
     setErrorMsg(null);
 
-    if (stagedPhotos.length === 0 && !timeline && quickStops.length === 0) {
-      setErrorMsg('Add photos, a Timeline.json, or at least one stop before generating.');
+    if (stagedPhotos.length === 0 && quickStops.length === 0) {
+      setErrorMsg('Add photos or at least one stop before generating.');
       return;
     }
 
     const tripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setBusyMessage('Building stops, matching timestamps & routes…');
+    setBusyMessage('Building stops, clustering photos & curved routes…');
 
     try {
       // 1. Save staged blobs into IndexedDB under the new tripId
@@ -256,16 +219,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         });
       }
 
-      // 2. Slice Timeline if a detected trip is selected
-      let activeTimeline = timeline;
-      if (timeline && selectedDetectedTripId) {
-        const chosen = detectedTrips.find((t) => t.id === selectedDetectedTripId);
-        if (chosen) {
-          activeTimeline = sliceTimeline(timeline, chosen.startMs, chosen.endMs);
-        }
-      }
-
-      // 3. Build manual stop drafts if Quick Builder was populated
+      // 2. Build manual stop drafts if Manual Stops were populated
       const manualStops: ManualStopDraft[] | undefined =
         quickStops.length > 0
           ? quickStops.map((qs) => {
@@ -285,16 +239,14 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         tripId,
         title: tripTitle.trim() || undefined,
         photos: photoAssets,
-        timeline: activeTimeline,
         manualStops,
         allowNetworkGeocoding: true,
       });
 
       if (project.stops.length === 0) {
         setErrorMsg(
-          'No stops could be placed because none of the uploaded photos contain GPS coordinates. Drop a Timeline.json or add stops in the Quick Builder below.'
+          'None of the uploaded photos contain GPS coordinates. Add at least one stop in Step 2 (Manual Stops) — then you can assign photos and fine-tune pins in the Studio.'
         );
-        setShowQuickBuilder(true);
         return;
       }
 
@@ -337,7 +289,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     }
   }
 
-  const canGenerate = stagedPhotos.length > 0 || timeline !== null || quickStops.length > 0;
+  const canGenerate = stagedPhotos.length > 0 || quickStops.length > 0;
 
   return (
     <div className="space-y-6">
@@ -353,7 +305,8 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 Instant Example Trips (4 Ready-to-Play Demos)
               </div>
               <p className="text-xs text-slate-400">
-                Click any mock trip to run our real EXIF + Timeline pipeline and jump straight into the 3D Studio.
+                Click any mock trip to run our real EXIF photo-clustering pipeline and jump straight
+                into the 3D Studio.
               </p>
             </div>
           </div>
@@ -437,14 +390,15 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 handlePhotoOrZipFiles(e.dataTransfer.files);
               }}
               onClick={() => photoInputRef.current?.click()}
-              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/60 px-4 py-7 text-center transition hover:border-rose-500/60 hover:bg-slate-900/80"
+              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/60 px-4 py-9 text-center transition hover:border-rose-500/60 hover:bg-slate-900/80"
             >
               <Upload className="mb-2 h-7 w-7 text-slate-400 transition group-hover:text-rose-400" />
               <p className="text-sm font-medium text-slate-200">
                 Drop photos, Album ZIP, or Takeout ZIP
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Reads EXIF GPS &amp; timestamps or Takeout JSON sidecars locally
+                Reads EXIF GPS &amp; timestamps or Takeout JSON sidecars locally. Photos without GPS
+                can be assigned to any stop in the Studio.
               </p>
               <input
                 ref={photoInputRef}
@@ -463,7 +417,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {photoStatus}
                 {stagedPhotos.length > 0 && gpsPhotoCount === 0 && (
-                  <span className="text-amber-300"> — pair with Timeline.json or Quick Stops</span>
+                  <span className="text-amber-300"> — add stops on the right to place them</span>
                 )}
               </span>
               <button
@@ -480,221 +434,123 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           )}
         </div>
 
-        {/* Card 2: Google Maps Timeline.json */}
+        {/* Card 2: Manual Stops & Quick Itinerary Builder */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-          <div>
-            <div className="mb-3 flex items-center justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-white">
-                <Route className="h-4 w-4 text-sky-400" />
-                2. Google Maps Timeline.json{' '}
+                <Calendar className="h-4 w-4 text-amber-400" />
+                2. Manual Stops &amp; Itinerary{' '}
                 <span className="font-sans text-xs font-normal text-slate-500">(optional)</span>
               </span>
-              {timeline && (
-                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-sky-300">
-                  {timeline.format.toUpperCase()} · {timeline.visits.length} visits
+              {quickStops.length > 0 && (
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-amber-300">
+                  {quickStops.length} stop{quickStops.length === 1 ? '' : 's'}
                 </span>
               )}
             </div>
 
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                handleTimelineFile(e.dataTransfer.files);
+            <PlaceSearchInput
+              placeholder="Search & add a city or landmark (e.g. São Paulo, Valparaíso)…"
+              onSelect={(place) => {
+                const last = quickStops[quickStops.length - 1];
+                const nextDate = last
+                  ? new Date(Date.parse(`${last.endDateIso}T00:00:00Z`) + 86_400_000)
+                      .toISOString()
+                      .slice(0, 10)
+                  : '2025-10-10';
+                setQuickStops((prev) => [
+                  ...prev,
+                  {
+                    id: `qs-${Date.now()}-${prev.length}`,
+                    name: place.name,
+                    region: place.region,
+                    location: place.location,
+                    startDateIso: nextDate,
+                    endDateIso: nextDate,
+                  },
+                ]);
               }}
-              onClick={() => timelineInputRef.current?.click()}
-              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/60 px-4 py-6 text-center transition hover:border-sky-500/60 hover:bg-slate-900/80"
-            >
-              <MapPin className="mb-2 h-6 w-6 text-slate-400 transition group-hover:text-sky-400" />
-              <p className="text-sm font-medium text-slate-200">
-                {timelineFilename ?? 'Drop Timeline.json or location-history.json'}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Auto-detects trips, draws real train/car paths &amp; matches GPS-stripped photos
-              </p>
-              <input
-                ref={timelineInputRef}
-                type="file"
-                accept=".json,application/json"
-                className="hidden"
-                onChange={(e) => handleTimelineFile(e.target.files)}
-              />
-            </div>
+            />
 
-            {detectedTrips.length > 0 && (
-              <div className="mt-3 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  <span>Auto-detected trips ({detectedTrips.length})</span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDetectedTripId(null)}
-                    className={`text-[11px] normal-case ${
-                      selectedDetectedTripId === null ? 'text-sky-300' : 'text-slate-500 hover:text-slate-300'
-                    }`}
+            {quickStops.length > 0 && (
+              <div className="max-h-36 space-y-1.5 overflow-y-auto pr-0.5">
+                {quickStops.map((qs, idx) => (
+                  <div
+                    key={qs.id}
+                    className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-xs"
                   >
-                    Use entire file
-                  </button>
-                </div>
-                <div className="max-h-36 space-y-1.5 overflow-y-auto pr-1">
-                  {detectedTrips.map((trip) => {
-                    const active = selectedDetectedTripId === trip.id;
-                    return (
-                      <button
-                        key={trip.id}
-                        type="button"
-                        onClick={() => setSelectedDetectedTripId(trip.id)}
-                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
-                          active
-                            ? 'border-sky-400/70 bg-sky-500/15 text-white'
-                            : 'border-slate-800 bg-slate-950/50 text-slate-300 hover:border-slate-700'
-                        }`}
-                      >
-                        <div>
-                          <div className="font-semibold">{trip.label}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {trip.dayCount} days · {trip.visitCount} visits ·{' '}
-                            {trip.maxDistanceFromHomeKm.toLocaleString()} km from home
-                          </div>
-                        </div>
-                        {active && <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-400" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                    <span className="font-mono text-slate-500">{idx + 1}.</span>
+                    <span className="font-medium text-slate-100">{qs.name}</span>
+                    <input
+                      type="date"
+                      value={qs.startDateIso}
+                      onChange={(e) =>
+                        setQuickStops((prev) =>
+                          prev.map((row) =>
+                            row.id === qs.id ? { ...row, startDateIso: e.target.value } : row
+                          )
+                        )
+                      }
+                      className="ml-auto rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
+                    />
+                    <span className="text-slate-500">–</span>
+                    <input
+                      type="date"
+                      value={qs.endDateIso}
+                      onChange={(e) =>
+                        setQuickStops((prev) =>
+                          prev.map((row) =>
+                            row.id === qs.id ? { ...row, endDateIso: e.target.value } : row
+                          )
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQuickStops((prev) => prev.filter((row) => row.id !== qs.id))
+                      }
+                      className="text-slate-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
-          </div>
 
-          <TimelineGuide />
-        </div>
-      </div>
-
-      {/* Collapsible Card 3: Quick Stop & Date Fallback */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
-        <button
-          type="button"
-          onClick={() => setShowQuickBuilder((v) => !v)}
-          className="flex w-full items-center justify-between text-left"
-        >
-          <span className="flex items-center gap-2 font-display text-sm font-semibold text-slate-200">
-            <Calendar className="h-4 w-4 text-amber-400" />
-            3. Quick Stop &amp; Date Builder{' '}
-            <span className="font-sans text-xs font-normal text-slate-500">
-              (no GPS or Timeline? Paste stops &amp; dates)
-            </span>
-          </span>
-          <span className="text-xs font-medium text-amber-400">
-            {quickStops.length > 0
-              ? `${quickStops.length} stops configured`
-              : showQuickBuilder
-                ? 'Hide'
-                : 'Open'}
-          </span>
-        </button>
-
-        {showQuickBuilder && (
-          <div className="mt-4 space-y-4 border-t border-slate-800 pt-4">
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-400">
-                  Paste rough itinerary (one stop per line or comma-separated)
-                </label>
+            <div className="space-y-1.5 pt-1">
+              <label className="text-[11px] text-slate-500">
+                Or paste a quick itinerary (useful when photos have no GPS):
+              </label>
+              <div className="flex gap-2">
                 <textarea
-                  rows={4}
+                  rows={2}
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
-                  placeholder={'Oct 10-12 Tokyo\nOct 13-14 Hakone (train)\nOct 15-17 Kyoto (train)\nOct 18-19 Osaka (train)'}
-                  className="w-full rounded-xl border border-slate-700/80 bg-slate-950/90 p-3 font-mono text-xs text-slate-100 placeholder-slate-600 outline-none focus:border-amber-500/70"
+                  placeholder={'Oct 10-12 Tokyo\nOct 13-14 Hakone (train)'}
+                  className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/90 p-2 font-mono text-[11px] text-slate-100 placeholder-slate-600 outline-none focus:border-amber-500/70"
                 />
                 <button
                   type="button"
                   disabled={parsingQuick || !quickText.trim()}
                   onClick={handleParseQuickText}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-500/20 px-3 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:opacity-40"
                 >
                   {parsingQuick ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Parse &amp; Geocode Itinerary
+                  Parse
                 </button>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-slate-400">
-                  Or search &amp; add stops individually
-                </label>
-                <PlaceSearchInput
-                  placeholder="Add city or landmark (e.g. Kyoto, Rome)…"
-                  onSelect={(place) => {
-                    const last = quickStops[quickStops.length - 1];
-                    const nextDate = last
-                      ? new Date(Date.parse(`${last.endDateIso}T00:00:00Z`) + 86_400_000)
-                          .toISOString()
-                          .slice(0, 10)
-                      : '2025-10-10';
-                    setQuickStops((prev) => [
-                      ...prev,
-                      {
-                        id: `qs-${Date.now()}`,
-                        name: place.name,
-                        region: place.region,
-                        location: place.location,
-                        startDateIso: nextDate,
-                        endDateIso: nextDate,
-                      },
-                    ]);
-                  }}
-                />
-
-                {quickStops.length > 0 && (
-                  <div className="max-h-40 space-y-1.5 overflow-y-auto pt-1">
-                    {quickStops.map((qs, idx) => (
-                      <div
-                        key={qs.id}
-                        className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-xs"
-                      >
-                        <span className="font-mono text-slate-500">{idx + 1}.</span>
-                        <span className="font-medium text-slate-100">{qs.name}</span>
-                        <input
-                          type="date"
-                          value={qs.startDateIso}
-                          onChange={(e) =>
-                            setQuickStops((prev) =>
-                              prev.map((row) =>
-                                row.id === qs.id ? { ...row, startDateIso: e.target.value } : row
-                              )
-                            )
-                          }
-                          className="ml-auto rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
-                        />
-                        <span className="text-slate-500">–</span>
-                        <input
-                          type="date"
-                          value={qs.endDateIso}
-                          onChange={(e) =>
-                            setQuickStops((prev) =>
-                              prev.map((row) =>
-                                row.id === qs.id ? { ...row, endDateIso: e.target.value } : row
-                              )
-                            )
-                          }
-                          className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setQuickStops((prev) => prev.filter((row) => row.id !== qs.id))
-                          }
-                          className="text-slate-500 hover:text-rose-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
           </div>
-        )}
+
+          <p className="text-[11px] text-slate-500">
+            Leave empty to auto-cluster stops from photo EXIF GPS. You can also add photo-free
+            stops or move map pins anytime inside the Studio.
+          </p>
+        </div>
       </div>
 
       {/* Title & Primary Generate CTA */}

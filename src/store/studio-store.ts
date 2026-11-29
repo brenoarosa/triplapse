@@ -77,8 +77,8 @@ function schedulePersist(
 
 /**
  * Rebuild inter-stop legs after adding, deleting, reordering, or moving stops.
- * Preserves BOTH existing Timeline GPS polylines AND user transport-mode overrides
- * for any consecutive stop pair whose endpoints have not moved.
+ * Preserves existing RouteLegs and user transport-mode overrides for any
+ * consecutive stop pair whose endpoints have not moved.
  */
 function rebuildLegsPreservingModes(project: TripProject, nextStops: TripStop[]): RouteLeg[] {
   const existingLegs = new Map<string, RouteLeg>();
@@ -93,7 +93,7 @@ function rebuildLegsPreservingModes(project: TripProject, nextStops: TripStop[])
     if (existing) preferred[i] = existing.transportMode;
   }
 
-  const rebuilt = buildRouteLegs(nextStops, null, preferred);
+  const rebuilt = buildRouteLegs(nextStops, preferred);
   return rebuilt.map((freshLeg, i) => {
     const fromStop = nextStops[i];
     const toStop = nextStops[i + 1];
@@ -374,6 +374,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   assignUnplacedPhoto: (photoId, targetStopId) => {
     const project = get().project;
     if (!project) return;
+    const targetStop = project.stops.find((s) => s.id === targetStopId);
+    if (!targetStop) return;
+
     const stops = project.stops.map((s) => {
       if (s.id !== targetStopId) return s;
       const allPhotoIds = s.allPhotoIds.includes(photoId)
@@ -385,9 +388,19 @@ export const useStudioStore = create<StudioState>((set, get) => ({
           : s.featuredPhotoIds;
       return { ...s, allPhotoIds, featuredPhotoIds };
     });
+    const photos = project.photos.map((p) =>
+      p.id === photoId
+        ? {
+            ...p,
+            location: p.location ?? { ...targetStop.center },
+            locationSource: p.location ? p.locationSource : ('manual' as const),
+            locationConfidence: p.location ? p.locationConfidence : 1,
+          }
+        : p
+    );
     const unplacedPhotoIds = project.unplacedPhotoIds.filter((id) => id !== photoId);
     set({
-      project: { ...project, stops, unplacedPhotoIds, updatedAtMs: Date.now() },
+      project: { ...project, photos, stops, unplacedPhotoIds, updatedAtMs: Date.now() },
     });
     schedulePersist(get, set);
   },

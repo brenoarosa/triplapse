@@ -13,9 +13,6 @@ export type PhotoSource = 'local' | 'zip' | 'takeout' | 'demo';
 export type LocationSource =
   | 'exif'
   | 'takeout-sidecar'
-  | 'timeline-exact'
-  | 'timeline-interpolated'
-  | 'timeline-nearest'
   | 'stop-date'
   | 'manual'
   | 'none';
@@ -56,7 +53,7 @@ export interface RouteLeg {
   toStopId: string;
   transportMode: TransportMode;
   path: GeoPoint[];
-  pathSource: 'timeline-gps' | 'geodesic-arc';
+  pathSource: 'geodesic-arc';
   distanceKm: number;
 }
 

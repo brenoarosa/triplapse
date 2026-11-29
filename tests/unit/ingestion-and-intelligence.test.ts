@@ -1,18 +1,15 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { haversineKm } from '@/lib/geo/math';
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import {
   dateIsoToLocalRangeMs,
   parseQuickItineraryText,
 } from '@/lib/ingestion/quick-itinerary';
-import { parseGoogleTimelineJson, sliceTimeline } from '@/lib/ingestion/timeline-parser';
-import { detectTripsFromTimeline, estimateHomeLocation } from '@/lib/ingestion/trip-detector';
 import { extractPhotosFromZip } from '@/lib/ingestion/zip-importer';
 import { curateStopPhotos } from '@/lib/intelligence/photo-curator';
 import { assembleTripProject } from '@/lib/intelligence/trip-assembler';
-import type { PhotoAsset } from '@/types/trip';
+import type { PhotoAsset, TransportMode } from '@/types/trip';
 
 const MOCK_ROOT = path.resolve(__dirname, '../../mock-data');
 const TRIPS_ROOT = path.join(MOCK_ROOT, 'trips');
@@ -27,18 +24,10 @@ interface PhotoTruth {
   width: number;
   height: number;
   isBurstDuplicate: boolean;
-  expectedTimelineMatchType: string;
 }
 
 interface GroundTruth {
   tripTitle: string;
-  expectedHome: { lat: number; lng: number; city: string };
-  expectedDetectedTrips: Array<{
-    slug: string;
-    startDate: string;
-    endDate: string;
-    destination: string;
-  }>;
   photos: PhotoTruth[];
   allPhotosByTrip: Record<string, PhotoTruth[]>;
 }
@@ -72,7 +61,7 @@ describe('Mock Data Validation — 4 Example Trips & Trip Intelligence', () => {
     expect(totalVerified).toBe(37);
   });
 
-  it('extracts timestamps with null GPS from photos-no-gps', async () => {
+  it('routes GPS-less photos cleanly to unplacedPhotoIds without dropping them', async () => {
     const gt = await loadGroundTruth();
     const sample = gt.photos[0];
     const buf = await fs.readFile(
@@ -82,6 +71,49 @@ describe('Mock Data Validation — 4 Example Trips & Trip Intelligence', () => {
 
     expect(meta.location).toBeNull();
     expect(meta.takenAtMs).toBe(Date.parse(sample.takenAtIso));
+
+    // Mixed batch: 1 geotagged photo + 1 no-GPS photo
+    const geoBuf = await fs.readFile(
+      path.join(TRIPS_ROOT, 'japan-autumn', 'photos-with-exif', gt.photos[1].filename)
+    );
+    const geoMeta = await extractExifMetadata(geoBuf);
+
+    const project = await assembleTripProject({
+      tripId: 'mixed-exif',
+      photos: [
+        {
+          id: 'p-no-gps',
+          tripId: 'mixed-exif',
+          filename: sample.filename,
+          source: 'local',
+          takenAtMs: meta.takenAtMs,
+          location: null,
+          locationSource: 'none',
+          locationConfidence: 0,
+          width: sample.width,
+          height: sample.height,
+          aspectRatio: sample.width / sample.height,
+        },
+        {
+          id: 'p-with-gps',
+          tripId: 'mixed-exif',
+          filename: gt.photos[1].filename,
+          source: 'local',
+          takenAtMs: geoMeta.takenAtMs,
+          location: geoMeta.location,
+          locationSource: 'exif',
+          locationConfidence: 1,
+          width: gt.photos[1].width,
+          height: gt.photos[1].height,
+          aspectRatio: gt.photos[1].width / gt.photos[1].height,
+        },
+      ],
+      allowNetworkGeocoding: false,
+    });
+
+    expect(project.stops).toHaveLength(1);
+    expect(project.stops[0].name).toBe('Tokyo');
+    expect(project.unplacedPhotoIds).toEqual(['p-no-gps']);
   });
 
   it('unpacks album.zip (EXIF) and takeout.zip (JSON sidecars) cleanly across trips', async () => {
@@ -106,132 +138,49 @@ describe('Mock Data Validation — 4 Example Trips & Trip Intelligence', () => {
     ).toBe(true);
   });
 
-  it('parses master Android and iOS Timeline.json with identical parity, São Paulo home base, and all 4 auto-detected trips', async () => {
-    const gt = await loadGroundTruth();
-    const androidRaw = JSON.parse(
-      await fs.readFile(path.join(MOCK_ROOT, 'timelines/timeline-android.json'), 'utf-8')
-    );
-    const iosRaw = JSON.parse(
-      await fs.readFile(path.join(MOCK_ROOT, 'timelines/timeline-ios.json'), 'utf-8')
-    );
-
-    const android = parseGoogleTimelineJson(androidRaw);
-    const ios = parseGoogleTimelineJson(iosRaw);
-
-    expect(android.format).toBe('android');
-    expect(ios.format).toBe('ios');
-    expect(android.visits.length).toBe(ios.visits.length);
-    expect(android.activities.length).toBe(ios.activities.length);
-    expect(android.pathPoints.length).toBe(ios.pathPoints.length);
-
-    const homeAndroid = estimateHomeLocation(android);
-    const homeIos = estimateHomeLocation(ios);
-    expect(homeAndroid).not.toBeNull();
-    expect(homeIos).not.toBeNull();
-    expect(haversineKm(homeAndroid!, gt.expectedHome)).toBeLessThan(2);
-    expect(haversineKm(homeIos!, gt.expectedHome)).toBeLessThan(2);
-
-    // Master 2025 timeline auto-detects ALL 4 trips (most recent first: Japan, Rio, Italy, Patagonia)
-    const tripsAndroid = detectTripsFromTimeline(android);
-    const tripsIos = detectTripsFromTimeline(ios);
-    expect(tripsAndroid).toHaveLength(4);
-    expect(tripsIos).toHaveLength(4);
-    expect(tripsAndroid.map((t) => new Date(t.startMs).toISOString().slice(0, 7))).toEqual([
-      '2025-10',
-      '2025-09',
-      '2025-06',
-      '2025-03',
-    ]);
-  });
-
-  it('recovers Japan GPS via Timeline timestamp matching (exact + interpolated), clusters 4 stops, and deduplicates burst shots', async () => {
-    const gt = await loadGroundTruth();
-    const androidRaw = JSON.parse(
-      await fs.readFile(path.join(MOCK_ROOT, 'timelines/timeline-android.json'), 'utf-8')
-    );
-    const fullTimeline = parseGoogleTimelineJson(androidRaw);
-    const japanTrip = detectTripsFromTimeline(fullTimeline)[0];
-    const slicedTimeline = sliceTimeline(fullTimeline, japanTrip.startMs, japanTrip.endMs);
-
-    const noGpsPhotos: PhotoAsset[] = [];
-    for (let i = 0; i < gt.photos.length; i++) {
-      const spec = gt.photos[i];
-      const buf = await fs.readFile(
-        path.join(TRIPS_ROOT, 'japan-autumn', 'photos-no-gps', spec.filename)
-      );
-      const exif = await extractExifMetadata(buf);
-      noGpsPhotos.push({
-        id: `photo-${i + 1}`,
-        tripId: 'test-japan',
-        filename: spec.filename,
-        source: 'local',
-        takenAtMs: exif.takenAtMs,
-        location: exif.location,
-        locationSource: 'none',
-        locationConfidence: 0,
-        width: spec.width,
-        height: spec.height,
-        aspectRatio: spec.width / spec.height,
-      });
-    }
-
-    const project = await assembleTripProject({
-      tripId: 'test-japan',
-      title: 'Autumn in Japan 2025',
-      photos: noGpsPhotos,
-      timeline: slicedTimeline,
-      allowNetworkGeocoding: false,
-    });
-
-    expect(project.unplacedPhotoIds).toHaveLength(0);
-    const hakoneTransitPhoto = project.photos.find((p) => p.filename.includes('hakone_autumn'));
-    expect(hakoneTransitPhoto?.locationSource).toBe('timeline-interpolated');
-    expect(
-      haversineKm(hakoneTransitPhoto!.location!, { lat: 35.2442, lng: 139.0488 })
-    ).toBeLessThan(0.5);
-
-    expect(project.stops.map((s) => s.name)).toEqual(['Tokyo', 'Hakone', 'Kyoto', 'Osaka']);
-    expect(project.stops.map((s) => s.allPhotoIds.length)).toEqual([3, 2, 5, 3]);
-
-    const kyotoStop = project.stops[2];
-    const kyotoPhotos = project.photos.filter((p) => kyotoStop.allPhotoIds.includes(p.id));
-    expect(curateStopPhotos(kyotoPhotos, kyotoStop.endMs - kyotoStop.startMs).uniquePhotoIds).toHaveLength(4);
-    expect(project.legs.map((l) => l.transportMode)).toEqual(['train', 'train', 'train']);
-  });
-
-  it('assembles Italy (train+car), Patagonia (flights+Ruta 40), and Rio (tight single-city landmarks) accurately', async () => {
+  it('auto-clusters all 4 trips purely from photo EXIF GPS and deduplicates burst shots', async () => {
     const gt = await loadGroundTruth();
 
     const cases: Array<{
       slug: string;
       expectedStops: string[];
-      expectedModes: string[];
+      preferredModes?: Partial<Record<number, TransportMode>>;
+      expectedModes: TransportMode[];
+      expectedPhotoCounts: number[];
     }> = [
+      {
+        slug: 'japan-autumn',
+        expectedStops: ['Tokyo', 'Hakone', 'Kyoto', 'Osaka'],
+        preferredModes: { 0: 'train', 1: 'train', 2: 'train' },
+        expectedModes: ['train', 'train', 'train'],
+        expectedPhotoCounts: [3, 2, 5, 3],
+      },
       {
         slug: 'italy-classic',
         expectedStops: ['Venice', 'Florence', 'Rome', 'Positano'],
+        preferredModes: { 2: 'car' },
         expectedModes: ['train', 'train', 'car'],
+        expectedPhotoCounts: [2, 2, 3, 2],
       },
       {
         slug: 'patagonia-roadtrip',
         expectedStops: ['Buenos Aires', 'Bariloche', 'El Chaltén', 'Ushuaia'],
+        preferredModes: { 1: 'car' },
         expectedModes: ['flight', 'car', 'flight'],
+        expectedPhotoCounts: [2, 2, 2, 2],
       },
       {
         slug: 'rio-weekend',
         expectedStops: ['Ipanema', 'Christ the Redeemer', 'Sugarloaf & Urca'],
-        expectedModes: ['car', 'car'],
+        expectedModes: ['walk', 'car'],
+        expectedPhotoCounts: [2, 2, 3],
       },
     ];
 
     for (const tc of cases) {
-      const timelineRaw = JSON.parse(
-        await fs.readFile(path.join(TRIPS_ROOT, tc.slug, 'timeline-android.json'), 'utf-8')
-      );
-      const timeline = parseGoogleTimelineJson(timelineRaw);
       const specs = gt.allPhotosByTrip[tc.slug];
-
       const photos: PhotoAsset[] = [];
+
       for (let i = 0; i < specs.length; i++) {
         const buf = await fs.readFile(
           path.join(TRIPS_ROOT, tc.slug, 'photos-with-exif', specs[i].filename)
@@ -255,37 +204,64 @@ describe('Mock Data Validation — 4 Example Trips & Trip Intelligence', () => {
       const project = await assembleTripProject({
         tripId: tc.slug,
         photos,
-        timeline,
+        preferredModes: tc.preferredModes,
         allowNetworkGeocoding: false,
       });
 
       expect(project.stops.map((s) => s.name), tc.slug).toEqual(tc.expectedStops);
+      expect(project.stops.map((s) => s.allPhotoIds.length), tc.slug).toEqual(tc.expectedPhotoCounts);
       expect(project.legs.map((l) => l.transportMode), tc.slug).toEqual(tc.expectedModes);
       expect(project.unplacedPhotoIds, tc.slug).toHaveLength(0);
+
+      if (tc.slug === 'japan-autumn') {
+        const kyotoStop = project.stops[2];
+        const kyotoPhotos = project.photos.filter((p) => kyotoStop.allPhotoIds.includes(p.id));
+        expect(
+          curateStopPhotos(kyotoPhotos, kyotoStop.endMs - kyotoStop.startMs).uniquePhotoIds
+        ).toHaveLength(4);
+      }
     }
   });
 
-  it('parses quick-itinerary.txt and buckets GPS-less photos by destination local date', async () => {
+  it('parses quick-itinerary.txt, buckets GPS-less photos by local date, and preserves undated photos as unplaced', async () => {
     const gt = await loadGroundTruth();
-    const rawText = await fs.readFile(path.join(TRIPS_ROOT, 'japan-autumn', 'quick-itinerary.txt'), 'utf-8');
+    const rawText = await fs.readFile(
+      path.join(TRIPS_ROOT, 'japan-autumn', 'quick-itinerary.txt'),
+      'utf-8'
+    );
     const parsed = parseQuickItineraryText(rawText, 2025);
 
     expect(parsed).toHaveLength(4);
     expect(parsed.map((p) => p.name)).toEqual(['Tokyo', 'Hakone', 'Kyoto', 'Osaka']);
 
-    const noGpsPhotos: PhotoAsset[] = gt.photos.map((p, idx) => ({
-      id: `p-${idx + 1}`,
-      tripId: 'quick-trip',
-      filename: p.filename,
-      source: 'local',
-      takenAtMs: Date.parse(p.takenAtIso),
-      location: null,
-      locationSource: 'none',
-      locationConfidence: 0,
-      width: p.width,
-      height: p.height,
-      aspectRatio: p.width / p.height,
-    }));
+    const noGpsPhotos: PhotoAsset[] = [
+      ...gt.photos.map((p, idx) => ({
+        id: `p-${idx + 1}`,
+        tripId: 'quick-trip',
+        filename: p.filename,
+        source: 'local' as const,
+        takenAtMs: Date.parse(p.takenAtIso),
+        location: null,
+        locationSource: 'none' as const,
+        locationConfidence: 0,
+        width: p.width,
+        height: p.height,
+        aspectRatio: p.width / p.height,
+      })),
+      {
+        id: 'p-undated',
+        tripId: 'quick-trip',
+        filename: 'whatsapp_no_exif.jpg',
+        source: 'local' as const,
+        takenAtMs: null,
+        location: null,
+        locationSource: 'none' as const,
+        locationConfidence: 0,
+        width: 1080,
+        height: 1080,
+        aspectRatio: 1,
+      },
+    ];
 
     const coordsByCity: Record<string, { lat: number; lng: number }> = {
       Tokyo: { lat: 35.6762, lng: 139.6503 },
@@ -311,7 +287,7 @@ describe('Mock Data Validation — 4 Example Trips & Trip Intelligence', () => {
       }),
     });
 
-    expect(project.unplacedPhotoIds).toHaveLength(0);
+    expect(project.unplacedPhotoIds).toEqual(['p-undated']);
     expect(project.stops.map((s) => s.allPhotoIds.length)).toEqual([3, 2, 5, 3]);
     expect(project.legs.map((l) => l.transportMode)).toEqual(['train', 'train', 'train']);
   });
