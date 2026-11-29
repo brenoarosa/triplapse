@@ -67,7 +67,7 @@ export interface FrameState {
 
 export interface ExportConfig {
   quality: '1080p' | '720p';
-  fps: 30;
+  fps: 30 | 60;
   aspectRatio: AspectRatio;
 }
 

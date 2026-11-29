@@ -62,7 +62,8 @@ travel_ticks/
 │   │   └── render.ts                    # RenderSchedule, FrameState, ExportConfig/Progress/Diagnostics
 │   ├── lib/
 │   │   ├── geo/
-│   │   │   └── math.ts                  # Haversine, bearing, lerpGeo, medianGeoPoint, polyline sampling/slicing
+│   │   │   ├── math.ts                  # Haversine, bearing, lerpGeo, medianGeoPoint, polyline sampling/slicing
+│   │   │   └── curve.ts                 # getVisualLegPath() — Bezier arc bow + Chaikin route smoothing
 │   │   ├── ingestion/
 │   │   │   ├── exif-reader.ts           # exifr extraction (DateTimeOriginal + OffsetTimeOriginal + GPS)
 │   │   │   ├── zip-importer.ts          # jszip extraction + Takeout .supplemental-metadata.json pairing

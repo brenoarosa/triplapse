@@ -73,7 +73,7 @@ Creating a polished travel recap video usually takes hours of manual keyframing 
 
 4. **Frame-Verified In-Browser MP4 Export (Option 2 Architecture)**
    - **Phase 1 (Local Tile Caching):** Intercepts OpenFreeMap vector tiles, TileJSON, and font glyphs via a custom `ttcache://` MapLibre protocol backed by RAM + Browser Cache Storage (with automatic retries) and pre-caches every zoom transition along the camera path.
-   - **Phase 2 (Strict Frame-Verified Encoding):** Renders an in-viewport Live Render Monitor while strictly gating every frame on `isStyleLoaded() && areTilesLoaded() && loaded()` + a 16×16 blank-frame pixel guard, composites perspective-projected Canvas2D routes/collages/HUD, and encodes fast-start H.264 `.mp4` (1080p HD or 720p Fast) directly via **WebCodecs + `mp4-muxer`**.
+   - **Phase 2 (Strict Frame-Verified Encoding):** Renders an in-viewport Live Render Monitor while strictly gating every frame on `isStyleLoaded() && areTilesLoaded() && loaded()` + a 16×16 blank-frame pixel guard, composites perspective-projected curved Canvas2D routes/collages/HUD (scaled cleanly across 9:16, 1:1, and 16:9), and encodes fast-start H.264 `.mp4` (**1080p HD / 720p Fast** at **30 fps or 60 fps**) directly via **WebCodecs + `mp4-muxer`**.
 
 ---
 

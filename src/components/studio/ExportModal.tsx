@@ -36,6 +36,7 @@ function formatDurationSec(ms: number): string {
 
 export function ExportModal({ project, open, onClose }: ExportModalProps) {
   const [quality, setQuality] = useState<'1080p' | '720p'>('1080p');
+  const [fps, setFps] = useState<30 | 60>(30);
   const [capability, setCapability] = useState<WebCodecsCapability | null>(null);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [diagnostics, setDiagnostics] = useState<ExportDiagnostics | null>(null);
@@ -48,7 +49,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   const liveMonitorCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const schedule = useMemo(() => buildRenderSchedule(project), [project]);
-  const spec = getExportDimensions(project.settings.aspectRatio, quality);
+  const spec = getExportDimensions(project.settings.aspectRatio, quality, fps);
   const estMb = Math.max(
     1,
     Math.round(((spec.bitrate / 8) * (schedule.totalDurationMs / 1000)) / (1024 * 1024))
@@ -65,13 +66,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    probeWebCodecsH264(spec.width, spec.height, spec.bitrate, 30).then((cap) => {
+    probeWebCodecsH264(spec.width, spec.height, spec.bitrate, fps).then((cap) => {
       if (!cancelled) setCapability(cap);
     });
     return () => {
       cancelled = true;
     };
-  }, [open, spec.width, spec.height, spec.bitrate]);
+  }, [open, spec.width, spec.height, spec.bitrate, fps]);
 
   useEffect(() => {
     return () => {
@@ -103,7 +104,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
     setProgress({
       phase: 'preparing',
       currentFrame: 0,
-      totalFrames: Math.ceil((schedule.totalDurationMs / 1000) * 30),
+      totalFrames: Math.ceil((schedule.totalDurationMs / 1000) * fps),
       percent: 0,
       elapsedMs: 0,
       etaMs: null,
@@ -118,7 +119,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
         project,
         config: {
           quality,
-          fps: 30,
+          fps,
           aspectRatio: project.settings.aspectRatio,
         },
         getPhotoBlob: getAssetWorkingBlob,
@@ -161,7 +162,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
         .replace(/^-|-$/g, '') || 'travel-ticks-trip';
     const a = document.createElement('a');
     a.href = mp4Url;
-    a.download = `${slug}-${project.settings.aspectRatio.replace(':', 'x')}-${quality}.mp4`;
+    a.download = `${slug}-${project.settings.aspectRatio.replace(':', 'x')}-${quality}-${fps}fps.mp4`;
     a.click();
   }
 
@@ -233,10 +234,45 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 })}
               </div>
 
+              {/* Frame Rate Selector */}
+              <div className="grid grid-cols-2 gap-2.5">
+                {(
+                  [
+                    { val: 30 as const, label: '30 fps', sub: 'Standard · Faster render' },
+                    { val: 60 as const, label: '60 fps', sub: 'Ultra-smooth motion' },
+                  ]
+                ).map((opt) => {
+                  const active = fps === opt.val;
+                  return (
+                    <button
+                      key={opt.val}
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => setFps(opt.val)}
+                      className={`rounded-xl border px-3 py-2 text-left transition ${
+                        active
+                          ? 'border-sky-400/80 bg-sky-500/15 text-white'
+                          : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
+                      } disabled:opacity-50`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold">{opt.label}</span>
+                        {opt.val === 60 && (
+                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-sky-200">
+                            Smooth
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-slate-400">{opt.sub}</div>
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Specs Strip */}
               <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-2.5 font-mono text-xs text-slate-300">
                 <span>Duration: {formatDurationSec(schedule.totalDurationMs)}</span>
-                <span>30 fps H.264</span>
+                <span>{fps} fps H.264</span>
                 <span>Est. ~{estMb} MB</span>
               </div>
 
@@ -347,7 +383,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-5 py-2 font-display text-xs font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 disabled:opacity-40"
                     >
                       <Film className="h-4 w-4" />
-                      Render {quality} MP4
+                      Render {quality} · {fps}fps MP4
                     </button>
                   </>
                 )}
@@ -360,7 +396,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 font-medium">
                     <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height})
+                    MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height} · {fps}fps)
                   </span>
                   <button
                     type="button"

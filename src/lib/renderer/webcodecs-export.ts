@@ -227,8 +227,8 @@ export interface ExportTripVideoOptions {
  */
 export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<ExportVideoResult> {
   const { project, config, getPhotoBlob, onProgress, mapHostEl, previewCanvasEl, signal } = options;
-  const spec = getExportDimensions(config.aspectRatio, config.quality);
   const fps = config.fps;
+  const spec = getExportDimensions(config.aspectRatio, config.quality, fps);
 
   const width = spec.width - (spec.width % 2);
   const height = spec.height - (spec.height % 2);
@@ -510,7 +510,8 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
           await sleep(8);
         }
 
-        if (i % 3 === 0 || i === totalFrames - 1) {
+        const uiStride = fps === 60 ? 6 : 3;
+        if (i % uiStride === 0 || i === totalFrames - 1) {
           const elapsed = performance.now() - renderStart;
           const progressFrac = (i + 1) / totalFrames;
           const etaMs =

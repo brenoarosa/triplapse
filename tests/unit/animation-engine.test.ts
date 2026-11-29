@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
-import { DEFAULT_TRIP_SETTINGS, type TripProject } from '@/types/trip';
+import { getVisualLegPath } from '@/lib/geo/curve';
+import { computeOverlayScale } from '@/lib/renderer/collage-layouts';
+import { DEFAULT_TRIP_SETTINGS, getExportDimensions, type TripProject } from '@/types/trip';
 
 function makeSampleProject(): TripProject {
   return {
@@ -135,5 +137,48 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     expect(sawCollage).toBe(true);
     expect(sawTransport).toBe(true);
     expect(sawOutro).toBe(true);
+  });
+
+  it('curves straight/geodesic legs smoothly while keeping exact start/end stop coordinates pinned', () => {
+    const straightLeg = {
+      id: 'leg-straight',
+      fromStopId: 'stop-1',
+      toStopId: 'stop-2',
+      transportMode: 'flight' as const,
+      path: [
+        { lat: -34.6037, lng: -58.3816 },
+        { lat: -41.1335, lng: -71.3103 },
+      ],
+      pathSource: 'geodesic-arc' as const,
+      distanceKm: 1340,
+    };
+
+    const curved = getVisualLegPath(straightLeg);
+    expect(curved.length).toBeGreaterThan(30);
+    expect(curved[0].lat).toBeCloseTo(straightLeg.path[0].lat, 5);
+    expect(curved[0].lng).toBeCloseTo(straightLeg.path[0].lng, 5);
+    expect(curved[curved.length - 1].lat).toBeCloseTo(straightLeg.path[1].lat, 5);
+    expect(curved[curved.length - 1].lng).toBeCloseTo(straightLeg.path[1].lng, 5);
+
+    // Midpoint should visibly bow off the straight chord midpoint
+    const midChordLat = (straightLeg.path[0].lat + straightLeg.path[1].lat) / 2;
+    const midChordLng = (straightLeg.path[0].lng + straightLeg.path[1].lng) / 2;
+    const midCurve = curved[Math.floor(curved.length / 2)];
+    const bowDelta = Math.hypot(midCurve.lat - midChordLat, midCurve.lng - midChordLng);
+    expect(bowDelta).toBeGreaterThan(0.5);
+  });
+
+  it('scales overlays proportionally smaller on 1:1 and 16:9 and scales 60fps export bitrates', () => {
+    const scale916 = computeOverlayScale(1080, 1920);
+    const scale11 = computeOverlayScale(1080, 1080);
+    const scale169 = computeOverlayScale(1920, 1080);
+
+    expect(scale916).toBeCloseTo(1.0, 2);
+    expect(scale11).toBeLessThan(scale916);
+    expect(scale169).toBeLessThan(scale916);
+
+    const spec30 = getExportDimensions('16:9', '1080p', 30);
+    const spec60 = getExportDimensions('16:9', '1080p', 60);
+    expect(spec60.bitrate).toBeGreaterThan(spec30.bitrate);
   });
 });

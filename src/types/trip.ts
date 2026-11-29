@@ -103,19 +103,21 @@ export const DEFAULT_TRIP_SETTINGS: TripSettings = {
 
 export function getExportDimensions(
   aspectRatio: AspectRatio,
-  quality: '1080p' | '720p'
+  quality: '1080p' | '720p',
+  fps: 30 | 60 = 30
 ): ExportResolutionSpec {
+  const fpsScale = fps === 60 ? 1.4 : 1;
   if (aspectRatio === '9:16') {
     return quality === '1080p'
-      ? { width: 1080, height: 1920, bitrate: 7_000_000, label: '1080 × 1920 (HD)' }
-      : { width: 720, height: 1280, bitrate: 3_500_000, label: '720 × 1280 (Fast)' };
+      ? { width: 1080, height: 1920, bitrate: Math.round(7_000_000 * fpsScale), label: '1080 × 1920 (HD)' }
+      : { width: 720, height: 1280, bitrate: Math.round(3_500_000 * fpsScale), label: '720 × 1280 (Fast)' };
   }
   if (aspectRatio === '1:1') {
     return quality === '1080p'
-      ? { width: 1080, height: 1080, bitrate: 6_000_000, label: '1080 × 1080 (HD)' }
-      : { width: 720, height: 720, bitrate: 3_000_000, label: '720 × 720 (Fast)' };
+      ? { width: 1080, height: 1080, bitrate: Math.round(6_000_000 * fpsScale), label: '1080 × 1080 (HD)' }
+      : { width: 720, height: 720, bitrate: Math.round(3_000_000 * fpsScale), label: '720 × 720 (Fast)' };
   }
   return quality === '1080p'
-    ? { width: 1920, height: 1080, bitrate: 7_500_000, label: '1920 × 1080 (HD)' }
-    : { width: 1280, height: 720, bitrate: 3_800_000, label: '1280 × 720 (Fast)' };
+    ? { width: 1920, height: 1080, bitrate: Math.round(7_500_000 * fpsScale), label: '1920 × 1080 (HD)' }
+    : { width: 1280, height: 720, bitrate: Math.round(3_800_000 * fpsScale), label: '1280 × 720 (Fast)' };
 }

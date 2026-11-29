@@ -1,9 +1,11 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { getVisualLegPath } from '@/lib/geo/curve';
 import { haversineKm, lerpGeo, slicePolyline } from '@/lib/geo/math';
 import { MAP_THEMES, type MapThemePalette } from '@/lib/map/styles';
 import type { FrameState } from '@/types/render';
 import type { GeoPoint, TransportMode, TripProject } from '@/types/trip';
 import {
+  computeOverlayScale,
   drawActiveCollage,
   drawRoundedRectPath,
   type LoadedBitmapMap,
@@ -102,9 +104,9 @@ function drawProjectedRoutesAndPins(
   map: MapLibreMap,
   palette: MapThemePalette
 ): void {
-  const s = width / 1080;
+  const s = computeOverlayScale(width, height);
 
-  // 1. Upcoming dashed route lines
+  // 1. Upcoming dashed curved route lines
   ctx.save();
   ctx.strokeStyle = palette.routeUpcoming;
   ctx.lineWidth = Math.max(2, 4 * s);
@@ -112,18 +114,20 @@ function drawProjectedRoutesAndPins(
   ctx.lineJoin = 'round';
   ctx.setLineDash([10 * s, 10 * s]);
   for (const leg of project.legs) {
-    if (traceProjectedPolyline(ctx, map, leg.path, width, height)) {
+    const visualPath = getVisualLegPath(leg);
+    if (traceProjectedPolyline(ctx, map, visualPath, width, height)) {
       ctx.stroke();
     }
   }
   ctx.restore();
 
-  // 2. Revealed / completed animated route lines (glow + solid core)
+  // 2. Revealed / completed animated curved route lines (glow + solid core)
   const progressByLeg = new Map(frame.revealedLegs.map((r) => [r.legId, r.progress]));
   for (const leg of project.legs) {
     const progress = progressByLeg.get(leg.id) ?? 0;
-    if (progress <= 0.001 || leg.path.length < 2) continue;
-    const sliced = slicePolyline(leg.path, progress);
+    const visualPath = getVisualLegPath(leg);
+    if (progress <= 0.001 || visualPath.length < 2) continue;
+    const sliced = slicePolyline(visualPath, progress);
     if (sliced.length < 2) continue;
 
     // Outer soft glow
@@ -288,13 +292,19 @@ function drawTimelineHud(
   frame: FrameState,
   palette: MapThemePalette
 ): void {
-  const s = width / 1080;
-  const isVertical = height > width;
+  const s = computeOverlayScale(width, height);
+  const ratio = width / Math.max(1, height);
+  const isVertical = ratio < 0.85;
+  const isSquare = ratio >= 0.85 && ratio <= 1.25;
 
-  const hudW = isVertical ? width * 0.84 : Math.min(width * 0.58, 760 * s);
-  const hudH = 98 * s;
+  const hudW = isVertical
+    ? width * 0.84
+    : isSquare
+      ? width * 0.72
+      : Math.min(width * 0.42, 760 * s);
+  const hudH = 96 * s;
   const hudX = (width - hudW) / 2;
-  const hudY = isVertical ? height * 0.055 : 28 * s;
+  const hudY = isVertical ? height * 0.055 : 24 * s;
 
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
@@ -368,7 +378,7 @@ function drawIntroCard(
   palette: MapThemePalette
 ): void {
   if (opacity <= 0.01) return;
-  const s = width / 1080;
+  const s = computeOverlayScale(width, height);
 
   ctx.save();
   ctx.globalAlpha = opacity;
@@ -425,12 +435,18 @@ function drawOutroStatsCard(
   const outro = frame.outroState;
   if (!outro || outro.opacity <= 0.01) return;
 
-  const s = width / 1080;
-  const isVertical = height > width;
-  const cardW = isVertical ? width * 0.84 : Math.min(width * 0.56, 720 * s);
-  const cardH = 260 * s;
+  const s = computeOverlayScale(width, height);
+  const ratio = width / Math.max(1, height);
+  const isVertical = ratio < 0.85;
+  const isSquare = ratio >= 0.85 && ratio <= 1.25;
+  const cardW = isVertical
+    ? width * 0.84
+    : isSquare
+      ? width * 0.68
+      : Math.min(width * 0.42, 740 * s);
+  const cardH = 250 * s;
   const cardX = (width - cardW) / 2;
-  const cardY = height * 0.62;
+  const cardY = isVertical ? height * 0.62 : height - cardH - 72 * s;
 
   ctx.save();
   ctx.globalAlpha = outro.opacity;
@@ -493,7 +509,7 @@ function drawAttribution(
   height: number,
   palette: MapThemePalette
 ): void {
-  const s = width / 1080;
+  const s = computeOverlayScale(width, height);
   const text = '© OpenStreetMap  •  Travel Ticks';
   ctx.save();
   ctx.font = `600 ${Math.round(17 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
@@ -537,7 +553,7 @@ export function drawFrameOverlay(
   }
 
   const palette = MAP_THEMES[project.settings.mapTheme];
-  const s = width / 1080;
+  const s = computeOverlayScale(width, height);
 
   // 1. Projected 3D route polylines & stop pins (pure Canvas2D — zero MapLibre GeoJSON stalls)
   if (map) {

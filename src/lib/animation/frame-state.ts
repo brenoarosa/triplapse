@@ -1,3 +1,4 @@
+import { getVisualLegPath } from '@/lib/geo/curve';
 import { computeBounds, computeBoundsDiagonalKm, samplePolyline } from '@/lib/geo/math';
 import type { FrameState, RenderSchedule, RevealedLegState } from '@/types/render';
 import type { AspectRatio, GeoPoint, TripProject, TripStop } from '@/types/trip';
@@ -221,7 +222,8 @@ export function computeFrameState(
     const toStop = project.stops[legIdx + 1];
 
     const eased = easeInOutCubic(localT);
-    const sampled = samplePolyline(leg.path, eased);
+    const visualPath = getVisualLegPath(leg);
+    const sampled = samplePolyline(visualPath, eased);
     const fromZoom = computeStopZoom(fromStop, overallDiagKm);
     const toZoom = computeStopZoom(toStop, overallDiagKm);
 

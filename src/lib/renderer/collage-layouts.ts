@@ -4,6 +4,26 @@ import type { ActiveCollageState } from '@/types/render';
 
 export type LoadedBitmapMap = Map<string, ImageBitmap | HTMLImageElement>;
 
+/**
+ * Aspect-aware UI design scale unit.
+ * Uses `min(width, height) / 1080` with balanced tuning for 1:1 and 16:9 so overlays
+ * never blow up on widescreen or crowd square frames.
+ */
+export function computeOverlayScale(width: number, height: number): number {
+  const base = Math.min(width, height) / 1080;
+  const ratio = width / Math.max(1, height);
+  if (ratio > 1.25) {
+    // 16:9 landscape
+    return base * 0.72;
+  }
+  if (ratio > 0.85) {
+    // 1:1 square
+    return base * 0.78;
+  }
+  // 9:16 vertical
+  return base;
+}
+
 export function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -183,8 +203,10 @@ export function drawActiveCollage(
 
   if (photos.length === 0) return;
 
-  const isVertical = height > width;
-  const s = width / 1080; // Design scale unit relative to 1080px base width
+  const ratio = width / Math.max(1, height);
+  const isVertical = ratio < 0.85;
+  const isSquare = ratio >= 0.85 && ratio <= 1.25;
+  const s = computeOverlayScale(width, height);
 
   // Global entrance/exit opacity & vertical motion
   const globalAlpha =
@@ -197,11 +219,19 @@ export function drawActiveCollage(
   const globalExitScale = collage.phase === 'exit' ? lerp(1, 0.88, easeInCubic(collage.phaseProgress)) : 1;
   const kenBurns = 1 + collage.overallStopProgress * 0.045;
 
-  // Compute generous, reels-safe collage stage box (upper-middle band, clear of top HUD & bottom controls)
-  const boxW = isVertical ? width * 0.84 : Math.min(width * 0.46, height * 0.78);
-  const boxH = isVertical ? height * 0.40 : height * 0.56;
+  // Compute balanced collage stage box per aspect ratio so the 3D map breathes around it
+  const boxW = isVertical
+    ? width * 0.84
+    : isSquare
+      ? width * 0.56
+      : Math.min(width * 0.34, height * 0.58);
+  const boxH = isVertical
+    ? height * 0.40
+    : isSquare
+      ? height * 0.42
+      : height * 0.46;
   const boxX = (width - boxW) / 2;
-  const boxY = isVertical ? height * 0.175 : height * 0.21;
+  const boxY = isVertical ? height * 0.175 : isSquare ? height * 0.17 : height * 0.18;
   const cx = boxX + boxW / 2;
   const cy = boxY + boxH / 2;
 
