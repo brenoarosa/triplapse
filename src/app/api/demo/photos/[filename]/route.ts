@@ -12,7 +12,14 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid filename' }, { status: 400 });
   }
 
-  const filePath = path.join(process.cwd(), 'mock-data', 'photos-with-exif', filename);
+  const filePath = path.join(
+    process.cwd(),
+    'mock-data',
+    'trips',
+    'japan-autumn',
+    'photos-with-exif',
+    filename
+  );
   try {
     const bytes = await fs.readFile(filePath);
     return new NextResponse(bytes, {

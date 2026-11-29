@@ -1,0 +1,31 @@
+{
+  "slug": "patagonia-roadtrip",
+  "title": "Patagonia & Andes Explorer",
+  "tagline": "Buenos Aires → Bariloche → El Chaltén → Ushuaia · Flights & Ruta 40",
+  "dateLabel": "Mar 5 – Mar 13, 2025",
+  "recommendedTheme": "dark-modern",
+  "defaultLayouts": [
+    "film-strip",
+    "editorial-grid",
+    "polaroid-stack",
+    "hero-strip"
+  ],
+  "stopNames": [
+    "Buenos Aires",
+    "Bariloche",
+    "El Chaltén",
+    "Ushuaia"
+  ],
+  "photoCount": 8,
+  "coverFilename": "IMG_20250305_154022_ba_caminito.jpg",
+  "filenames": [
+    "IMG_20250305_154022_ba_caminito.jpg",
+    "IMG_20250306_132010_ba_empanadas.jpg",
+    "IMG_20250307_141545_bariloche_lake.jpg",
+    "IMG_20250308_105012_bariloche_trail.jpg",
+    "IMG_20250310_071230_chalten_fitzroy.jpg",
+    "IMG_20250310_134500_chalten_lagoon.jpg",
+    "IMG_20250312_113018_ushuaia_lighthouse.jpg",
+    "IMG_20250313_162040_ushuaia_harbor.jpg"
+  ]
+}

@@ -20,14 +20,15 @@ interface RawCluster {
 /**
  * Choose an adaptive clustering radius based on the overall trip footprint:
  *  - Multi-city / international (> 100 km diagonal): 18 km (groups each city cleanly)
- *  - Regional (15..100 km): 3.5 km
- *  - Single-city walking trip (<= 15 km): 0.45 km (groups distinct neighborhoods/landmarks)
+ *  - Regional (20..100 km): 3.5 km
+ *  - Single-city neighborhood trip (<= 20 km): scaled smoothly (0.6..1.8 km) so
+ *    adjacent landmarks on the same beach/peninsula stay grouped cleanly
  */
 export function computeAdaptiveClusterRadiusKm(points: GeoPoint[]): number {
   const diagKm = computeBoundsDiagonalKm(points);
   if (diagKm > 100) return 18;
-  if (diagKm > 15) return 3.5;
-  return 0.45;
+  if (diagKm > 20) return 3.5;
+  return Math.max(0.6, Math.min(1.8, diagKm * 0.22));
 }
 
 /**

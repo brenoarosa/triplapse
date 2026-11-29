@@ -1,31 +1,30 @@
-# Travel Ticks — Mock Validation Dataset
+# Travel Ticks — Multi-Trip Mock Validation Dataset (4 Example Trips)
 
-This directory contains a complete, realistic mock dataset (**"Autumn in Japan 2025"**) designed to validate every core v1 ingestion, trip-intelligence, and video-rendering path without needing live Google Photos OAuth or real personal location history.
+This directory contains **4 complete, geographically diverse example trips** (37 scenic smartphone-style JPEGs with authentic EXIF 2.3 headers, Android & iOS `Timeline.json` files, Album ZIPs, Takeout sidecar ZIPs, GPS-stripped sets, and Quick Itinerary files) designed to validate every core v1 workflow and edge case.
 
-## Contents
+## The 4 Example Trips (`mock-data/trips/`)
 
-| Path | Description | Primary Path Validated |
-|---|---|---|
-| `photos-with-exif/` | 13 scenic JPEGs (landscape `1200×900`, portrait `900×1200`, square `1080×1080`) with authentic embedded **EXIF 2.3 binary headers** (`DateTimeOriginal`, `OffsetTimeOriginal +09:00`, `GPSLatitude`, `GPSLongitude`, `GPSAltitude`, `Make`, `Model`, `Orientation`). | Direct local drag-and-drop photo upload + EXIF GPS/timestamp extraction + mixed aspect-ratio collage cropping. |
-| `photos-no-gps/` | Same 13 JPEGs with **`DateTimeOriginal` preserved and GPS EXIF stripped** (simulating Google Photos Picker downloads or mobile browser uploads). | Timestamp-to-GPS matching against `Timeline.json` (both exact visit match & mid-transit linear interpolation) and date-bucketing against Quick Stop/Date Builder. |
-| `google-photos-album.zip` | Ready-to-drop `.zip` simulating Google Photos web **"Download all"** (original EXIF GPS intact inside JPEGs). | ZIP extraction + zero-Maps-export auto-clustering & route generation. |
-| `google-takeout-sample.zip` | Ready-to-drop `.zip` simulating **Google Takeout** (GPS-stripped JPEGs paired with `.supplemental-metadata.json` sidecar files holding `geoDataExif` & `photoTakenTime`). | Takeout ZIP ingestion + JSON sidecar metadata pairing. |
-| `timelines/timeline-android.json` | Authentic **Android** Google Maps `Timeline.json` (`semanticSegments[]` + `userLocationProfile.frequentPlaces` using `"35.6595°, 139.7004°"` coordinates). | Android schema parser, home estimation (São Paulo), multi-trip auto-detection (**Rio Weekend** + **Autumn in Japan**), GPS path simplification, and transport mode inference. |
-| `timelines/timeline-ios.json` | Authentic **iOS** Google Maps `location-history.json` (top-level array using `"geo:35.6595,139.7004"` URIs and `durationMinutesOffsetFromStartTime`). | iOS schema parser parity with Android output. |
-| `quick-itinerary.txt` | Pasteable plain-text itinerary (`Oct 10-12 Tokyo`, `Oct 13-14 Hakone (train)`, `Oct 15-17 Kyoto (train)`, `Oct 18-19 Osaka (train)`). | Quick Stop & Date Builder text parser + date-based photo bucketing. |
-| `expected-ground-truth.json` | Machine-readable expected home base, detected trips, stops, legs, photo assignments, burst flags, and Timeline match types. | Automated Vitest assertions and manual QA checklist. |
+| Trip Slug | Title | Route & Transport | Photos | Special Edge Cases Validated |
+|---|---|---|---|---|
+| `japan-autumn` | **Autumn in Japan 2025** | Tokyo → Hakone → Kyoto → Osaka (🚆 Shinkansen & trains) | 13 | `+09:00` JST timezone, 8s burst-shot deduplication (Kyoto), mid-transit `timelinePath` linear GPS interpolation (Hakone), mixed `4:3`/`3:4`/`1:1` crops. |
+| `italy-classic` | **Summer in Italy 2025** | Venice → Florence → Rome → Positano (🚆 high-speed rail + 🚗 Amalfi drive) | 9 | `+02:00` CEST timezone, Apple iPhone EXIF tags, Warm Atlas theme showcase, mixed rail + coastal road legs. |
+| `patagonia-roadtrip` | **Patagonia & Andes Explorer** | Buenos Aires → Bariloche → El Chaltén → Ushuaia (✈️ flights + 🚗 Ruta 40) | 8 | **Southern & Western hemisphere (`S`/`W`) EXIF GPS**, `-03:00` ART timezone, long-haul great-circle flight arcs + rotated jet glyph + high-altitude zoom-out choreography. |
+| `rio-weekend` | **Rio de Janeiro Weekend** | Ipanema → Christ the Redeemer → Sugarloaf & Urca (🚗 urban hops) | 7 | **Single-city tight-radius adaptive clustering** (`ε = 0.45 km`), Southern/Western hemisphere urban stops within a 7 km coastal footprint. |
 
-## Built-in Edge Cases Covered
+## Master Multi-Trip Timelines (`mock-data/timelines/`)
 
-1. **Multi-Trip Home Detection (`Timeline.json`):** Includes 2+ weeks of overnight home visits in São Paulo (`-23.5615, -46.6559`) plus **two distinct trips** away from home — a short Rio de Janeiro weekend (Sept 19–21, 2025) and the 10-day Japan trip (Oct 10–19, 2025).
-2. **Exact Visit vs. Linear Path Interpolation:** 12 photos fall cleanly inside Timeline `visit` intervals (`timeline-exact`), while `IMG_20251013_154500_hakone_autumn.jpg` occurs mid-transit along a Hakone `timelinePath` with no enclosing visit — verifying linear spatial interpolation (`timeline-interpolated`).
-3. **Burst-Shot Deduplication:** `IMG_20251015_073512_kyoto_fushimi.jpg` and `IMG_20251015_073520_kyoto_fushimi_burst.jpg` are taken 8 seconds apart at the same spot in Kyoto to verify smart collage photo curation avoids picking near-duplicate bursts.
-4. **Mixed Aspect Ratios:** Includes `4:3` landscape, `3:4` portrait, and `1:1` square photos across stops to validate `object-fit: cover` rendering in all 4 collage layouts (`polaroid-stack`, `editorial-grid`, `hero-strip`, `film-strip`).
-5. **Timezone Handling:** All Japan photos carry `+09:00` JST EXIF offsets while home/flight segments in `Timeline.json` span `-03:00` (BRT) to `+09:00` (JST), ensuring UTC normalization works across international datelines.
+- **`timeline-android.json`** (`semanticSegments[]` + `userLocationProfile.frequentPlaces`) and **`timeline-ios.json`** (top-level array with `geo:lat,lng` URIs) both contain a full 2025 history with routine overnight stays in **São Paulo (Home)** plus **all 4 trips** above (113 canonical segments).
+- Dropping either master file into the Import Wizard validates home estimation and **4-trip auto-detection**!
 
-## Regenerating Fixtures
+## Contents Inside Each `mock-data/trips/<slug>/` Folder
 
-To keep Git lean, `photos-with-exif/`, `timelines/`, `quick-itinerary.txt`, and `expected-ground-truth.json` are committed directly, while derived duplicates (`photos-no-gps/`, `google-photos-album.zip`, and `google-takeout-sample.zip`) are gitignored and built losslessly on demand in ~1 second:
+- `photos-with-exif/` — Committed canonical JPEGs with full binary EXIF 2.3 (`DateTimeOriginal`, `OffsetTimeOriginal`, DMS `GPSLatitude`/`GPSLongitude` with `N/S/E/W`, `GPSAltitude`, `Make`, `Model`).
+- `timeline-android.json` & `timeline-ios.json` — Standalone timelines scoped to that trip.
+- `quick-itinerary.txt` — Pasteable plain-text itinerary for the Quick Stop & Date Builder.
+- `metadata.json` — Trip summary metadata.
+- `photos-no-gps/`, `album.zip`, and `takeout.zip` — Derived local test fixtures (ready on disk; gitignored to avoid committing duplicate photo binaries, regenerated losslessly in ~1 second).
+
+## Regenerating All Derived Fixtures
 
 ```bash
 python3 scripts/generate-mock-data.py

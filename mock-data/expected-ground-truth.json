@@ -1,9 +1,5 @@
 {
   "tripTitle": "Autumn in Japan 2025",
-  "dateRange": {
-    "start": "2025-10-10T15:00:00+09:00",
-    "end": "2025-10-19T18:30:00+09:00"
-  },
   "expectedHome": {
     "lat": -23.5615,
     "lng": -46.6559,
@@ -11,91 +7,157 @@
   },
   "expectedDetectedTrips": [
     {
-      "id": "rio-weekend",
+      "slug": "japan-autumn",
+      "startDate": "2025-10-10",
+      "endDate": "2025-10-19",
+      "destination": "Japan"
+    },
+    {
+      "slug": "rio-weekend",
       "startDate": "2025-09-19",
       "endDate": "2025-09-21",
-      "destinationRegion": "Rio de Janeiro"
+      "destination": "Rio de Janeiro"
     },
     {
-      "id": "japan-autumn",
-      "startDate": "2025-10-10",
-      "endDate": "2025-10-19",
-      "destinationRegion": "Japan"
+      "slug": "italy-classic",
+      "startDate": "2025-06-14",
+      "endDate": "2025-06-21",
+      "destination": "Italy"
+    },
+    {
+      "slug": "patagonia-roadtrip",
+      "startDate": "2025-03-05",
+      "endDate": "2025-03-13",
+      "destination": "Patagonia"
     }
   ],
-  "expectedStops": [
+  "trips": [
     {
-      "id": "tokyo",
-      "name": "Tokyo",
-      "region": "Japan",
-      "approxCenter": {
-        "lat": 35.6891,
-        "lng": 139.7322
-      },
-      "startDate": "2025-10-10",
-      "endDate": "2025-10-12",
-      "photoCount": 3,
-      "expectedFeaturedCount": 3
+      "slug": "japan-autumn",
+      "title": "Autumn in Japan 2025",
+      "tagline": "Tokyo → Hakone → Kyoto → Osaka · Shinkansen & temples",
+      "dateLabel": "Oct 10 – Oct 19, 2025",
+      "recommendedTheme": "clean-light",
+      "defaultLayouts": [
+        "polaroid-stack",
+        "editorial-grid",
+        "hero-strip",
+        "film-strip"
+      ],
+      "stopNames": [
+        "Tokyo",
+        "Hakone",
+        "Kyoto",
+        "Osaka"
+      ],
+      "photoCount": 13,
+      "coverFilename": "IMG_20251010_181522_tokyo_shibuya.jpg",
+      "filenames": [
+        "IMG_20251010_181522_tokyo_shibuya.jpg",
+        "IMG_20251011_094210_tokyo_sensoji.jpg",
+        "IMG_20251012_201105_tokyo_ramen.jpg",
+        "IMG_20251013_113018_hakone_fuji.jpg",
+        "IMG_20251013_154500_hakone_autumn.jpg",
+        "IMG_20251015_073512_kyoto_fushimi.jpg",
+        "IMG_20251015_073520_kyoto_fushimi_burst.jpg",
+        "IMG_20251016_101540_kyoto_bamboo.jpg",
+        "IMG_20251016_174822_kyoto_gion.jpg",
+        "IMG_20251017_112000_kyoto_kinkakuji.jpg",
+        "IMG_20251018_193045_osaka_dotonbori.jpg",
+        "IMG_20251019_104512_osaka_castle.jpg",
+        "IMG_20251019_131530_osaka_takoyaki.jpg"
+      ]
     },
     {
-      "id": "hakone",
-      "name": "Hakone",
-      "region": "Japan",
-      "approxCenter": {
-        "lat": 35.2244,
-        "lng": 139.0371
-      },
-      "startDate": "2025-10-13",
-      "endDate": "2025-10-14",
-      "photoCount": 2,
-      "expectedFeaturedCount": 2
+      "slug": "italy-classic",
+      "title": "Summer in Italy 2025",
+      "tagline": "Venice → Florence → Rome → Positano · Rail & Amalfi coast",
+      "dateLabel": "Jun 14 – Jun 21, 2025",
+      "recommendedTheme": "warm-vintage",
+      "defaultLayouts": [
+        "editorial-grid",
+        "polaroid-stack",
+        "hero-strip",
+        "polaroid-stack"
+      ],
+      "stopNames": [
+        "Venice",
+        "Florence",
+        "Rome",
+        "Positano"
+      ],
+      "photoCount": 9,
+      "coverFilename": "IMG_20250614_194210_venice_canal.jpg",
+      "filenames": [
+        "IMG_20250614_194210_venice_canal.jpg",
+        "IMG_20250615_111530_venice_burano.jpg",
+        "IMG_20250616_201500_florence_duomo.jpg",
+        "IMG_20250617_152045_florence_gelato.jpg",
+        "IMG_20250618_174012_rome_colosseum.jpg",
+        "IMG_20250618_211805_rome_trevi.jpg",
+        "IMG_20250619_204530_rome_pasta.jpg",
+        "IMG_20250620_102218_amalfi_positano.jpg",
+        "IMG_20250621_143500_amalfi_boat.jpg"
+      ]
     },
     {
-      "id": "kyoto",
-      "name": "Kyoto",
-      "region": "Japan",
-      "approxCenter": {
-        "lat": 35.0068,
-        "lng": 135.7372
-      },
-      "startDate": "2025-10-15",
-      "endDate": "2025-10-17",
-      "photoCount": 5,
-      "expectedUniqueNonBurstCount": 4,
-      "expectedFeaturedCount": 3
+      "slug": "patagonia-roadtrip",
+      "title": "Patagonia & Andes Explorer",
+      "tagline": "Buenos Aires → Bariloche → El Chaltén → Ushuaia · Flights & Ruta 40",
+      "dateLabel": "Mar 5 – Mar 13, 2025",
+      "recommendedTheme": "dark-modern",
+      "defaultLayouts": [
+        "film-strip",
+        "editorial-grid",
+        "polaroid-stack",
+        "hero-strip"
+      ],
+      "stopNames": [
+        "Buenos Aires",
+        "Bariloche",
+        "El Chaltén",
+        "Ushuaia"
+      ],
+      "photoCount": 8,
+      "coverFilename": "IMG_20250305_154022_ba_caminito.jpg",
+      "filenames": [
+        "IMG_20250305_154022_ba_caminito.jpg",
+        "IMG_20250306_132010_ba_empanadas.jpg",
+        "IMG_20250307_141545_bariloche_lake.jpg",
+        "IMG_20250308_105012_bariloche_trail.jpg",
+        "IMG_20250310_071230_chalten_fitzroy.jpg",
+        "IMG_20250310_134500_chalten_lagoon.jpg",
+        "IMG_20250312_113018_ushuaia_lighthouse.jpg",
+        "IMG_20250313_162040_ushuaia_harbor.jpg"
+      ]
     },
     {
-      "id": "osaka",
-      "name": "Osaka",
-      "region": "Japan",
-      "approxCenter": {
-        "lat": 34.674,
-        "lng": 135.5113
-      },
-      "startDate": "2025-10-18",
-      "endDate": "2025-10-19",
-      "photoCount": 3,
-      "expectedFeaturedCount": 3
-    }
-  ],
-  "expectedLegs": [
-    {
-      "from": "tokyo",
-      "to": "hakone",
-      "transportMode": "train",
-      "approxKm": 87
-    },
-    {
-      "from": "hakone",
-      "to": "kyoto",
-      "transportMode": "train",
-      "approxKm": 368
-    },
-    {
-      "from": "kyoto",
-      "to": "osaka",
-      "transportMode": "train",
-      "approxKm": 47
+      "slug": "rio-weekend",
+      "title": "Rio de Janeiro Weekend",
+      "tagline": "Ipanema → Corcovado → Sugarloaf · Coastal city highlights",
+      "dateLabel": "Sep 19 – Sep 21, 2025",
+      "recommendedTheme": "clean-light",
+      "defaultLayouts": [
+        "polaroid-stack",
+        "editorial-grid",
+        "hero-strip"
+      ],
+      "stopNames": [
+        "Ipanema",
+        "Christ the Redeemer",
+        "Sugarloaf & Urca"
+      ],
+      "photoCount": 7,
+      "coverFilename": "IMG_20250919_175520_rio_ipanema.jpg",
+      "filenames": [
+        "IMG_20250919_175520_rio_ipanema.jpg",
+        "IMG_20250919_182510_rio_caipirinha.jpg",
+        "IMG_20250920_103540_rio_corcovado.jpg",
+        "IMG_20250920_114515_rio_tijuca.jpg",
+        "IMG_20250920_173010_rio_sugarloaf.jpg",
+        "IMG_20250921_095000_rio_praia_vermelha.jpg",
+        "IMG_20250921_174025_rio_urca.jpg"
+      ]
     }
   ],
   "photos": [
@@ -242,5 +304,459 @@
       "isBurstDuplicate": false,
       "expectedTimelineMatchType": "timeline-exact"
     }
-  ]
+  ],
+  "allPhotosByTrip": {
+    "japan-autumn": [
+      {
+        "filename": "IMG_20251010_181522_tokyo_shibuya.jpg",
+        "stopId": "tokyo",
+        "stopName": "Tokyo",
+        "takenAtIso": "2025-10-10T18:15:22+09:00",
+        "lat": 35.6595,
+        "lng": 139.7004,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251011_094210_tokyo_sensoji.jpg",
+        "stopId": "tokyo",
+        "stopName": "Tokyo",
+        "takenAtIso": "2025-10-11T09:42:10+09:00",
+        "lat": 35.7148,
+        "lng": 139.7967,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251012_201105_tokyo_ramen.jpg",
+        "stopId": "tokyo",
+        "stopName": "Tokyo",
+        "takenAtIso": "2025-10-12T20:11:05+09:00",
+        "lat": 35.693,
+        "lng": 139.6996,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251013_113018_hakone_fuji.jpg",
+        "stopId": "hakone",
+        "stopName": "Hakone",
+        "takenAtIso": "2025-10-13T11:30:18+09:00",
+        "lat": 35.2046,
+        "lng": 139.0254,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251013_154500_hakone_autumn.jpg",
+        "stopId": "hakone",
+        "stopName": "Hakone",
+        "takenAtIso": "2025-10-13T15:45:00+09:00",
+        "lat": 35.2442,
+        "lng": 139.0488,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-interpolated"
+      },
+      {
+        "filename": "IMG_20251015_073512_kyoto_fushimi.jpg",
+        "stopId": "kyoto",
+        "stopName": "Kyoto",
+        "takenAtIso": "2025-10-15T07:35:12+09:00",
+        "lat": 34.9671,
+        "lng": 135.7727,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251015_073520_kyoto_fushimi_burst.jpg",
+        "stopId": "kyoto",
+        "stopName": "Kyoto",
+        "takenAtIso": "2025-10-15T07:35:20+09:00",
+        "lat": 34.9672,
+        "lng": 135.7728,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": true,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251016_101540_kyoto_bamboo.jpg",
+        "stopId": "kyoto",
+        "stopName": "Kyoto",
+        "takenAtIso": "2025-10-16T10:15:40+09:00",
+        "lat": 35.017,
+        "lng": 135.6713,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251016_174822_kyoto_gion.jpg",
+        "stopId": "kyoto",
+        "stopName": "Kyoto",
+        "takenAtIso": "2025-10-16T17:48:22+09:00",
+        "lat": 35.0037,
+        "lng": 135.7756,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251017_112000_kyoto_kinkakuji.jpg",
+        "stopId": "kyoto",
+        "stopName": "Kyoto",
+        "takenAtIso": "2025-10-17T11:20:00+09:00",
+        "lat": 35.0394,
+        "lng": 135.7292,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251018_193045_osaka_dotonbori.jpg",
+        "stopId": "osaka",
+        "stopName": "Osaka",
+        "takenAtIso": "2025-10-18T19:30:45+09:00",
+        "lat": 34.6687,
+        "lng": 135.5013,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251019_104512_osaka_castle.jpg",
+        "stopId": "osaka",
+        "stopName": "Osaka",
+        "takenAtIso": "2025-10-19T10:45:12+09:00",
+        "lat": 34.6873,
+        "lng": 135.5262,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20251019_131530_osaka_takoyaki.jpg",
+        "stopId": "osaka",
+        "stopName": "Osaka",
+        "takenAtIso": "2025-10-19T13:15:30+09:00",
+        "lat": 34.6659,
+        "lng": 135.5063,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      }
+    ],
+    "italy-classic": [
+      {
+        "filename": "IMG_20250614_194210_venice_canal.jpg",
+        "stopId": "venice",
+        "stopName": "Venice",
+        "takenAtIso": "2025-06-14T19:42:10+02:00",
+        "lat": 45.438,
+        "lng": 12.3359,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250615_111530_venice_burano.jpg",
+        "stopId": "venice",
+        "stopName": "Venice",
+        "takenAtIso": "2025-06-15T11:15:30+02:00",
+        "lat": 45.4854,
+        "lng": 12.4167,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250616_201500_florence_duomo.jpg",
+        "stopId": "florence",
+        "stopName": "Florence",
+        "takenAtIso": "2025-06-16T20:15:00+02:00",
+        "lat": 43.7629,
+        "lng": 11.2651,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250617_152045_florence_gelato.jpg",
+        "stopId": "florence",
+        "stopName": "Florence",
+        "takenAtIso": "2025-06-17T15:20:45+02:00",
+        "lat": 43.7687,
+        "lng": 11.2531,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250618_174012_rome_colosseum.jpg",
+        "stopId": "rome",
+        "stopName": "Rome",
+        "takenAtIso": "2025-06-18T17:40:12+02:00",
+        "lat": 41.8902,
+        "lng": 12.4922,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250618_211805_rome_trevi.jpg",
+        "stopId": "rome",
+        "stopName": "Rome",
+        "takenAtIso": "2025-06-18T21:18:05+02:00",
+        "lat": 41.9009,
+        "lng": 12.4833,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250619_204530_rome_pasta.jpg",
+        "stopId": "rome",
+        "stopName": "Rome",
+        "takenAtIso": "2025-06-19T20:45:30+02:00",
+        "lat": 41.8895,
+        "lng": 12.4694,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250620_102218_amalfi_positano.jpg",
+        "stopId": "positano",
+        "stopName": "Positano",
+        "takenAtIso": "2025-06-20T10:22:18+02:00",
+        "lat": 40.6281,
+        "lng": 14.485,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250621_143500_amalfi_boat.jpg",
+        "stopId": "positano",
+        "stopName": "Positano",
+        "takenAtIso": "2025-06-21T14:35:00+02:00",
+        "lat": 40.6195,
+        "lng": 14.512,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      }
+    ],
+    "patagonia-roadtrip": [
+      {
+        "filename": "IMG_20250305_154022_ba_caminito.jpg",
+        "stopId": "buenos-aires",
+        "stopName": "Buenos Aires",
+        "takenAtIso": "2025-03-05T15:40:22-03:00",
+        "lat": -34.6394,
+        "lng": -58.3627,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250306_132010_ba_empanadas.jpg",
+        "stopId": "buenos-aires",
+        "stopName": "Buenos Aires",
+        "takenAtIso": "2025-03-06T13:20:10-03:00",
+        "lat": -34.5889,
+        "lng": -58.4305,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250307_141545_bariloche_lake.jpg",
+        "stopId": "bariloche",
+        "stopName": "Bariloche",
+        "takenAtIso": "2025-03-07T14:15:45-03:00",
+        "lat": -41.0725,
+        "lng": -71.4886,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250308_105012_bariloche_trail.jpg",
+        "stopId": "bariloche",
+        "stopName": "Bariloche",
+        "takenAtIso": "2025-03-08T10:50:12-03:00",
+        "lat": -41.0512,
+        "lng": -71.5318,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250310_071230_chalten_fitzroy.jpg",
+        "stopId": "el-chalten",
+        "stopName": "El Chaltén",
+        "takenAtIso": "2025-03-10T07:12:30-03:00",
+        "lat": -49.327,
+        "lng": -72.8884,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250310_134500_chalten_lagoon.jpg",
+        "stopId": "el-chalten",
+        "stopName": "El Chaltén",
+        "takenAtIso": "2025-03-10T13:45:00-03:00",
+        "lat": -49.2793,
+        "lng": -72.9888,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250312_113018_ushuaia_lighthouse.jpg",
+        "stopId": "ushuaia",
+        "stopName": "Ushuaia",
+        "takenAtIso": "2025-03-12T11:30:18-03:00",
+        "lat": -54.8712,
+        "lng": -68.1217,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250313_162040_ushuaia_harbor.jpg",
+        "stopId": "ushuaia",
+        "stopName": "Ushuaia",
+        "takenAtIso": "2025-03-13T16:20:40-03:00",
+        "lat": -54.8019,
+        "lng": -68.303,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      }
+    ],
+    "rio-weekend": [
+      {
+        "filename": "IMG_20250919_175520_rio_ipanema.jpg",
+        "stopId": "ipanema",
+        "stopName": "Ipanema",
+        "takenAtIso": "2025-09-19T17:55:20-03:00",
+        "lat": -22.9866,
+        "lng": -43.2044,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250919_182510_rio_caipirinha.jpg",
+        "stopId": "ipanema",
+        "stopName": "Ipanema",
+        "takenAtIso": "2025-09-19T18:25:10-03:00",
+        "lat": -22.9859,
+        "lng": -43.2028,
+        "width": 1080,
+        "height": 1080,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250920_103540_rio_corcovado.jpg",
+        "stopId": "corcovado",
+        "stopName": "Christ the Redeemer",
+        "takenAtIso": "2025-09-20T10:35:40-03:00",
+        "lat": -22.9519,
+        "lng": -43.2105,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250920_114515_rio_tijuca.jpg",
+        "stopId": "corcovado",
+        "stopName": "Christ the Redeemer",
+        "takenAtIso": "2025-09-20T11:45:15-03:00",
+        "lat": -22.9531,
+        "lng": -43.2118,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250920_173010_rio_sugarloaf.jpg",
+        "stopId": "sugarloaf",
+        "stopName": "Sugarloaf & Urca",
+        "takenAtIso": "2025-09-20T17:30:10-03:00",
+        "lat": -22.9492,
+        "lng": -43.1545,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250921_095000_rio_praia_vermelha.jpg",
+        "stopId": "sugarloaf",
+        "stopName": "Sugarloaf & Urca",
+        "takenAtIso": "2025-09-21T09:50:00-03:00",
+        "lat": -22.955,
+        "lng": -43.1645,
+        "width": 900,
+        "height": 1200,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      },
+      {
+        "filename": "IMG_20250921_174025_rio_urca.jpg",
+        "stopId": "sugarloaf",
+        "stopName": "Sugarloaf & Urca",
+        "takenAtIso": "2025-09-21T17:40:25-03:00",
+        "lat": -22.9481,
+        "lng": -43.162,
+        "width": 1200,
+        "height": 900,
+        "isBurstDuplicate": false,
+        "expectedTimelineMatchType": "timeline-exact"
+      }
+    ]
+  }
 }

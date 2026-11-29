@@ -1,0 +1,32 @@
+{
+  "slug": "italy-classic",
+  "title": "Summer in Italy 2025",
+  "tagline": "Venice → Florence → Rome → Positano · Rail & Amalfi coast",
+  "dateLabel": "Jun 14 – Jun 21, 2025",
+  "recommendedTheme": "warm-vintage",
+  "defaultLayouts": [
+    "editorial-grid",
+    "polaroid-stack",
+    "hero-strip",
+    "polaroid-stack"
+  ],
+  "stopNames": [
+    "Venice",
+    "Florence",
+    "Rome",
+    "Positano"
+  ],
+  "photoCount": 9,
+  "coverFilename": "IMG_20250614_194210_venice_canal.jpg",
+  "filenames": [
+    "IMG_20250614_194210_venice_canal.jpg",
+    "IMG_20250615_111530_venice_burano.jpg",
+    "IMG_20250616_201500_florence_duomo.jpg",
+    "IMG_20250617_152045_florence_gelato.jpg",
+    "IMG_20250618_174012_rome_colosseum.jpg",
+    "IMG_20250618_211805_rome_trevi.jpg",
+    "IMG_20250619_204530_rome_pasta.jpg",
+    "IMG_20250620_102218_amalfi_positano.jpg",
+    "IMG_20250621_143500_amalfi_boat.jpg"
+  ]
+}

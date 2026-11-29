@@ -16,7 +16,10 @@ next-env.d.ts
 .DS_Store
 Thumbs.db
 
-# Derived/redundant mock-data binaries (regenerate in 1s via `python3 scripts/generate-mock-data.py`)
+# Derived/redundant mock-data binaries (regenerate in ~1s via `python3 scripts/generate-mock-data.py`)
 mock-data/sources/
+mock-data/photos-with-exif/
 mock-data/photos-no-gps/
 mock-data/*.zip
+mock-data/trips/*/photos-no-gps/
+mock-data/trips/*/*.zip

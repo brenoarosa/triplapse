@@ -9,16 +9,30 @@ export interface GeocodedPlace {
 
 // Built-in offline fallback table for instant resolution even without network access
 const WELL_KNOWN_PLACES: Array<{ name: string; region: string; lat: number; lng: number; radiusKm: number }> = [
+  // Japan
   { name: 'Tokyo', region: 'Japan', lat: 35.6762, lng: 139.6503, radiusKm: 35 },
   { name: 'Hakone', region: 'Japan', lat: 35.2324, lng: 139.1069, radiusKm: 22 },
   { name: 'Kyoto', region: 'Japan', lat: 35.0116, lng: 135.7681, radiusKm: 20 },
   { name: 'Osaka', region: 'Japan', lat: 34.6937, lng: 135.5023, radiusKm: 22 },
   { name: 'Nara', region: 'Japan', lat: 34.6851, lng: 135.8048, radiusKm: 15 },
+  // Italy
+  { name: 'Venice', region: 'Italy', lat: 45.4408, lng: 12.3155, radiusKm: 20 },
+  { name: 'Florence', region: 'Italy', lat: 43.7696, lng: 11.2558, radiusKm: 18 },
+  { name: 'Rome', region: 'Italy', lat: 41.9028, lng: 12.4964, radiusKm: 25 },
+  { name: 'Positano', region: 'Italy', lat: 40.6281, lng: 14.4850, radiusKm: 22 },
+  { name: 'Amalfi Coast', region: 'Italy', lat: 40.6333, lng: 14.6029, radiusKm: 22 },
+  // Argentina / Patagonia
+  { name: 'Buenos Aires', region: 'Argentina', lat: -34.6037, lng: -58.3816, radiusKm: 35 },
+  { name: 'Bariloche', region: 'Argentina', lat: -41.1335, lng: -71.3103, radiusKm: 30 },
+  { name: 'El Chaltén', region: 'Argentina', lat: -49.3315, lng: -72.8863, radiusKm: 30 },
+  { name: 'Ushuaia', region: 'Argentina', lat: -54.8019, lng: -68.3030, radiusKm: 35 },
+  // Rio de Janeiro landmarks (tight radius for intra-city trips) + city fallback
+  { name: 'Ipanema', region: 'Rio de Janeiro', lat: -22.9847, lng: -43.1986, radiusKm: 2.2 },
+  { name: 'Christ the Redeemer', region: 'Rio de Janeiro', lat: -22.9519, lng: -43.2105, radiusKm: 2.2 },
+  { name: 'Sugarloaf & Urca', region: 'Rio de Janeiro', lat: -22.9492, lng: -43.1545, radiusKm: 2.2 },
   { name: 'Rio de Janeiro', region: 'Brazil', lat: -22.9068, lng: -43.1729, radiusKm: 30 },
   { name: 'São Paulo', region: 'Brazil', lat: -23.5505, lng: -46.6333, radiusKm: 35 },
-  { name: 'Rome', region: 'Italy', lat: 41.9028, lng: 12.4964, radiusKm: 25 },
-  { name: 'Florence', region: 'Italy', lat: 43.7696, lng: 11.2558, radiusKm: 18 },
-  { name: 'Venice', region: 'Italy', lat: 45.4408, lng: 12.3155, radiusKm: 18 },
+  // Other popular cities
   { name: 'Paris', region: 'France', lat: 48.8566, lng: 2.3522, radiusKm: 28 },
   { name: 'London', region: 'United Kingdom', lat: 51.5074, lng: -0.1278, radiusKm: 30 },
   { name: 'Lisbon', region: 'Portugal', lat: 38.7223, lng: -9.1393, radiusKm: 22 },

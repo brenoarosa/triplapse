@@ -1,0 +1,410 @@
+[
+  {
+    "startTime": "2025-10-09T01:30:00-03:00",
+    "endTime": "2025-10-10T15:00:00+09:00",
+    "activity": {
+      "start": "geo:-23.4356,-46.4731",
+      "end": "geo:35.772,140.3929",
+      "distanceMeters": "18530000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-10T15:45:00+09:00",
+    "endTime": "2025-10-10T17:10:00+09:00",
+    "activity": {
+      "start": "geo:35.772,140.3929",
+      "end": "geo:35.6595,139.7004",
+      "distanceMeters": "68500",
+      "topCandidate": {
+        "type": "IN_TRAIN",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-10T15:45:00+09:00",
+    "endTime": "2025-10-10T17:10:00+09:00",
+    "timelinePath": [
+      {
+        "point": "geo:35.772,140.3929",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:35.76253,140.30404",
+        "durationMinutesOffsetFromStartTime": "10"
+      },
+      {
+        "point": "geo:35.75236,140.21553",
+        "durationMinutesOffsetFromStartTime": "21"
+      },
+      {
+        "point": "geo:35.7409,140.12767",
+        "durationMinutesOffsetFromStartTime": "31"
+      },
+      {
+        "point": "geo:35.72775,140.04065",
+        "durationMinutesOffsetFromStartTime": "42"
+      },
+      {
+        "point": "geo:35.71277,139.95454",
+        "durationMinutesOffsetFromStartTime": "53"
+      },
+      {
+        "point": "geo:35.69611,139.86928",
+        "durationMinutesOffsetFromStartTime": "63"
+      },
+      {
+        "point": "geo:35.67815,139.78467",
+        "durationMinutesOffsetFromStartTime": "74"
+      },
+      {
+        "point": "geo:35.6595,139.7004",
+        "durationMinutesOffsetFromStartTime": "85"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-10-10T17:30:00+09:00",
+    "endTime": "2025-10-10T21:00:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_TOKYO_SHIBUYA",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:35.6595,139.7004"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-11T08:45:00+09:00",
+    "endTime": "2025-10-11T12:15:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.96",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_TOKYO_SENSOJI",
+        "semanticType": "UNKNOWN",
+        "probability": "0.96",
+        "placeLocation": "geo:35.7148,139.7967"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-12T19:15:00+09:00",
+    "endTime": "2025-10-12T21:30:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.93",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_TOKYO_SHINJUKU",
+        "semanticType": "UNKNOWN",
+        "probability": "0.93",
+        "placeLocation": "geo:35.693,139.6996"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-13T08:30:00+09:00",
+    "endTime": "2025-10-13T10:40:00+09:00",
+    "activity": {
+      "start": "geo:35.6909,139.7003",
+      "end": "geo:35.2046,139.0254",
+      "distanceMeters": "87400",
+      "topCandidate": {
+        "type": "IN_TRAIN",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-13T08:30:00+09:00",
+    "endTime": "2025-10-13T10:40:00+09:00",
+    "timelinePath": [
+      {
+        "point": "geo:35.6909,139.7003",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:35.5308,139.4426",
+        "durationMinutesOffsetFromStartTime": "26"
+      },
+      {
+        "point": "geo:35.3315,139.277",
+        "durationMinutesOffsetFromStartTime": "52"
+      },
+      {
+        "point": "geo:35.2562,139.1558",
+        "durationMinutesOffsetFromStartTime": "78"
+      },
+      {
+        "point": "geo:35.2324,139.1069",
+        "durationMinutesOffsetFromStartTime": "104"
+      },
+      {
+        "point": "geo:35.2046,139.0254",
+        "durationMinutesOffsetFromStartTime": "130"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-10-13T10:50:00+09:00",
+    "endTime": "2025-10-13T14:30:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.94",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_HAKONE_ASHI",
+        "semanticType": "UNKNOWN",
+        "probability": "0.94",
+        "placeLocation": "geo:35.2046,139.0254"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-13T15:20:00+09:00",
+    "endTime": "2025-10-13T16:10:00+09:00",
+    "timelinePath": [
+      {
+        "point": "geo:35.228,139.029",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:35.2392,139.0428",
+        "durationMinutesOffsetFromStartTime": "15"
+      },
+      {
+        "point": "geo:35.2492,139.0548",
+        "durationMinutesOffsetFromStartTime": "35"
+      },
+      {
+        "point": "geo:35.2508,139.0642",
+        "durationMinutesOffsetFromStartTime": "50"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-10-13T17:00:00+09:00",
+    "endTime": "2025-10-14T10:30:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.93",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_HAKONE_GORA",
+        "semanticType": "UNKNOWN",
+        "probability": "0.93",
+        "placeLocation": "geo:35.2481,139.0596"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-14T12:00:00+09:00",
+    "endTime": "2025-10-14T14:25:00+09:00",
+    "activity": {
+      "start": "geo:35.2562,139.1558",
+      "end": "geo:34.9858,135.7588",
+      "distanceMeters": "368000",
+      "topCandidate": {
+        "type": "IN_TRAIN",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-14T12:00:00+09:00",
+    "endTime": "2025-10-14T14:25:00+09:00",
+    "timelinePath": [
+      {
+        "point": "geo:35.2562,139.1558",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:35.1032,139.0777",
+        "durationMinutesOffsetFromStartTime": "20"
+      },
+      {
+        "point": "geo:35.1264,138.9107",
+        "durationMinutesOffsetFromStartTime": "41"
+      },
+      {
+        "point": "geo:34.9717,138.3891",
+        "durationMinutesOffsetFromStartTime": "62"
+      },
+      {
+        "point": "geo:34.7038,137.7347",
+        "durationMinutesOffsetFromStartTime": "82"
+      },
+      {
+        "point": "geo:35.1709,136.8815",
+        "durationMinutesOffsetFromStartTime": "103"
+      },
+      {
+        "point": "geo:35.3142,136.2897",
+        "durationMinutesOffsetFromStartTime": "124"
+      },
+      {
+        "point": "geo:34.9858,135.7588",
+        "durationMinutesOffsetFromStartTime": "145"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-10-15T07:00:00+09:00",
+    "endTime": "2025-10-15T10:30:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.97",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_KYOTO_FUSHIMI",
+        "semanticType": "UNKNOWN",
+        "probability": "0.97",
+        "placeLocation": "geo:34.9671,135.7727"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-16T09:30:00+09:00",
+    "endTime": "2025-10-16T12:45:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_KYOTO_ARASHIYAMA",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:35.017,135.6713"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-16T16:45:00+09:00",
+    "endTime": "2025-10-16T20:15:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.94",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_KYOTO_GION",
+        "semanticType": "UNKNOWN",
+        "probability": "0.94",
+        "placeLocation": "geo:35.0037,135.7756"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-17T10:30:00+09:00",
+    "endTime": "2025-10-17T13:00:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.96",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_KYOTO_KINKAKUJI",
+        "semanticType": "UNKNOWN",
+        "probability": "0.96",
+        "placeLocation": "geo:35.0394,135.7292"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-18T14:00:00+09:00",
+    "endTime": "2025-10-18T14:50:00+09:00",
+    "activity": {
+      "start": "geo:34.9858,135.7588",
+      "end": "geo:34.6687,135.5013",
+      "distanceMeters": "46500",
+      "topCandidate": {
+        "type": "IN_TRAIN",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-18T14:00:00+09:00",
+    "endTime": "2025-10-18T14:50:00+09:00",
+    "timelinePath": [
+      {
+        "point": "geo:34.9858,135.7588",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:34.9206,135.6974",
+        "durationMinutesOffsetFromStartTime": "10"
+      },
+      {
+        "point": "geo:34.8515,135.6177",
+        "durationMinutesOffsetFromStartTime": "20"
+      },
+      {
+        "point": "geo:34.7335,135.5003",
+        "durationMinutesOffsetFromStartTime": "30"
+      },
+      {
+        "point": "geo:34.7025,135.4959",
+        "durationMinutesOffsetFromStartTime": "40"
+      },
+      {
+        "point": "geo:34.6687,135.5013",
+        "durationMinutesOffsetFromStartTime": "50"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-10-18T18:00:00+09:00",
+    "endTime": "2025-10-18T22:00:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.96",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_OSAKA_DOTONBORI",
+        "semanticType": "UNKNOWN",
+        "probability": "0.96",
+        "placeLocation": "geo:34.6687,135.5013"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-19T09:45:00+09:00",
+    "endTime": "2025-10-19T12:15:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_OSAKA_CASTLE",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:34.6873,135.5262"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-19T12:45:00+09:00",
+    "endTime": "2025-10-19T14:15:00+09:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.92",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_OSAKA_KUROMON",
+        "semanticType": "UNKNOWN",
+        "probability": "0.92",
+        "placeLocation": "geo:34.6659,135.5063"
+      }
+    }
+  },
+  {
+    "startTime": "2025-10-19T18:30:00+09:00",
+    "endTime": "2025-10-20T09:15:00-03:00",
+    "activity": {
+      "start": "geo:34.432,135.2304",
+      "end": "geo:-23.4356,-46.4731",
+      "distanceMeters": "18890000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  }
+]

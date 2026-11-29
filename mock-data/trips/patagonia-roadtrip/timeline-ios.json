@@ -1,0 +1,213 @@
+[
+  {
+    "startTime": "2025-03-05T08:00:00-03:00",
+    "endTime": "2025-03-05T11:00:00-03:00",
+    "activity": {
+      "start": "geo:-23.4356,-46.4731",
+      "end": "geo:-34.8222,-58.5358",
+      "distanceMeters": "1715000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-05T14:00:00-03:00",
+    "endTime": "2025-03-05T18:30:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_BA_CAMINITO",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:-34.6394,-58.3627"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-06T12:00:00-03:00",
+    "endTime": "2025-03-06T16:00:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.94",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_BA_PALERMO",
+        "semanticType": "UNKNOWN",
+        "probability": "0.94",
+        "placeLocation": "geo:-34.5889,-58.4305"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-07T08:30:00-03:00",
+    "endTime": "2025-03-07T10:55:00-03:00",
+    "activity": {
+      "start": "geo:-34.5592,-58.4156",
+      "end": "geo:-41.1512,-71.1575",
+      "distanceMeters": "1345000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-07T12:30:00-03:00",
+    "endTime": "2025-03-07T17:00:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.96",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_BARILOCHE_CAMPANARIO",
+        "semanticType": "UNKNOWN",
+        "probability": "0.96",
+        "placeLocation": "geo:-41.0725,-71.4886"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-08T09:30:00-03:00",
+    "endTime": "2025-03-08T15:00:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.94",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_BARILOCHE_TRAIL",
+        "semanticType": "UNKNOWN",
+        "probability": "0.94",
+        "placeLocation": "geo:-41.0512,-71.5318"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-09T07:30:00-03:00",
+    "endTime": "2025-03-09T19:30:00-03:00",
+    "activity": {
+      "start": "geo:-41.1335,-71.3103",
+      "end": "geo:-49.3315,-72.8863",
+      "distanceMeters": "965000",
+      "topCandidate": {
+        "type": "IN_PASSENGER_VEHICLE",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-09T07:30:00-03:00",
+    "endTime": "2025-03-09T19:30:00-03:00",
+    "timelinePath": [
+      {
+        "point": "geo:-41.1335,-71.3103",
+        "durationMinutesOffsetFromStartTime": "0"
+      },
+      {
+        "point": "geo:-41.9645,-71.5335",
+        "durationMinutesOffsetFromStartTime": "120"
+      },
+      {
+        "point": "geo:-42.9141,-71.3195",
+        "durationMinutesOffsetFromStartTime": "240"
+      },
+      {
+        "point": "geo:-45.7867,-70.2602",
+        "durationMinutesOffsetFromStartTime": "360"
+      },
+      {
+        "point": "geo:-46.59,-70.93",
+        "durationMinutesOffsetFromStartTime": "480"
+      },
+      {
+        "point": "geo:-48.7717,-70.2583",
+        "durationMinutesOffsetFromStartTime": "600"
+      },
+      {
+        "point": "geo:-49.3315,-72.8863",
+        "durationMinutesOffsetFromStartTime": "720"
+      }
+    ]
+  },
+  {
+    "startTime": "2025-03-10T06:00:00-03:00",
+    "endTime": "2025-03-10T09:00:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_CHALTEN_FITZROY",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:-49.327,-72.8884"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-10T12:00:00-03:00",
+    "endTime": "2025-03-10T16:30:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.95",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_CHALTEN_LAGUNA",
+        "semanticType": "UNKNOWN",
+        "probability": "0.95",
+        "placeLocation": "geo:-49.2793,-72.9888"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-11T15:00:00-03:00",
+    "endTime": "2025-03-11T16:25:00-03:00",
+    "activity": {
+      "start": "geo:-50.2803,-72.0531",
+      "end": "geo:-54.8433,-68.2958",
+      "distanceMeters": "685000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-12T10:00:00-03:00",
+    "endTime": "2025-03-12T14:00:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.93",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_USHUAIA_LIGHTHOUSE",
+        "semanticType": "UNKNOWN",
+        "probability": "0.93",
+        "placeLocation": "geo:-54.8712,-68.1217"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-13T14:00:00-03:00",
+    "endTime": "2025-03-13T18:30:00-03:00",
+    "visit": {
+      "hierarchyLevel": "0",
+      "probability": "0.96",
+      "topCandidate": {
+        "placeID": "ChIJ_MOCK_USHUAIA_HARBOR",
+        "semanticType": "UNKNOWN",
+        "probability": "0.96",
+        "placeLocation": "geo:-54.8019,-68.303"
+      }
+    }
+  },
+  {
+    "startTime": "2025-03-14T06:00:00-03:00",
+    "endTime": "2025-03-14T14:00:00-03:00",
+    "activity": {
+      "start": "geo:-54.8433,-68.2958",
+      "end": "geo:-23.4356,-46.4731",
+      "distanceMeters": "3920000",
+      "topCandidate": {
+        "type": "FLYING",
+        "probability": "0.94"
+      }
+    }
+  }
+]

@@ -1,0 +1,36 @@
+{
+  "slug": "japan-autumn",
+  "title": "Autumn in Japan 2025",
+  "tagline": "Tokyo → Hakone → Kyoto → Osaka · Shinkansen & temples",
+  "dateLabel": "Oct 10 – Oct 19, 2025",
+  "recommendedTheme": "clean-light",
+  "defaultLayouts": [
+    "polaroid-stack",
+    "editorial-grid",
+    "hero-strip",
+    "film-strip"
+  ],
+  "stopNames": [
+    "Tokyo",
+    "Hakone",
+    "Kyoto",
+    "Osaka"
+  ],
+  "photoCount": 13,
+  "coverFilename": "IMG_20251010_181522_tokyo_shibuya.jpg",
+  "filenames": [
+    "IMG_20251010_181522_tokyo_shibuya.jpg",
+    "IMG_20251011_094210_tokyo_sensoji.jpg",
+    "IMG_20251012_201105_tokyo_ramen.jpg",
+    "IMG_20251013_113018_hakone_fuji.jpg",
+    "IMG_20251013_154500_hakone_autumn.jpg",
+    "IMG_20251015_073512_kyoto_fushimi.jpg",
+    "IMG_20251015_073520_kyoto_fushimi_burst.jpg",
+    "IMG_20251016_101540_kyoto_bamboo.jpg",
+    "IMG_20251016_174822_kyoto_gion.jpg",
+    "IMG_20251017_112000_kyoto_kinkakuji.jpg",
+    "IMG_20251018_193045_osaka_dotonbori.jpg",
+    "IMG_20251019_104512_osaka_castle.jpg",
+    "IMG_20251019_131530_osaka_takoyaki.jpg"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "slug": "rio-weekend",
+  "title": "Rio de Janeiro Weekend",
+  "tagline": "Ipanema → Corcovado → Sugarloaf · Coastal city highlights",
+  "dateLabel": "Sep 19 – Sep 21, 2025",
+  "recommendedTheme": "clean-light",
+  "defaultLayouts": [
+    "polaroid-stack",
+    "editorial-grid",
+    "hero-strip"
+  ],
+  "stopNames": [
+    "Ipanema",
+    "Christ the Redeemer",
+    "Sugarloaf & Urca"
+  ],
+  "photoCount": 7,
+  "coverFilename": "IMG_20250919_175520_rio_ipanema.jpg",
+  "filenames": [
+    "IMG_20250919_175520_rio_ipanema.jpg",
+    "IMG_20250919_182510_rio_caipirinha.jpg",
+    "IMG_20250920_103540_rio_corcovado.jpg",
+    "IMG_20250920_114515_rio_tijuca.jpg",
+    "IMG_20250920_173010_rio_sugarloaf.jpg",
+    "IMG_20250921_095000_rio_praia_vermelha.jpg",
+    "IMG_20250921_174025_rio_urca.jpg"
+  ]
+}

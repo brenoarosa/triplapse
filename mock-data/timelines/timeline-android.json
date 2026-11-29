@@ -1,15 +1,1109 @@
 {
   "semanticSegments": [
     {
-      "startTime": "2025-09-12T22:00:00-03:00",
-      "endTime": "2025-09-13T07:30:00-03:00",
+      "startTime": "2025-02-24T22:00:00-03:00",
+      "endTime": "2025-02-25T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-24T09:00:00-03:00",
+      "endTime": "2025-02-24T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-25T22:00:00-03:00",
+      "endTime": "2025-02-26T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-25T09:00:00-03:00",
+      "endTime": "2025-02-25T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-26T22:00:00-03:00",
+      "endTime": "2025-02-27T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-26T09:00:00-03:00",
+      "endTime": "2025-02-26T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-27T22:00:00-03:00",
+      "endTime": "2025-02-28T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-27T09:00:00-03:00",
+      "endTime": "2025-02-27T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-28T22:00:00-03:00",
+      "endTime": "2025-03-01T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-02-28T09:00:00-03:00",
+      "endTime": "2025-02-28T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-05T08:00:00-03:00",
+      "endTime": "2025-03-05T11:00:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-23.4356°, -46.4731°"
+        },
+        "end": {
+          "latLng": "-34.8222°, -58.5358°"
+        },
+        "distanceMeters": 1715000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-05T14:00:00-03:00",
+      "endTime": "2025-03-05T18:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_BA_CAMINITO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "-34.6394°, -58.3627°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-06T12:00:00-03:00",
+      "endTime": "2025-03-06T16:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_BA_PALERMO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.94,
+          "placeLocation": {
+            "latLng": "-34.5889°, -58.4305°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-07T08:30:00-03:00",
+      "endTime": "2025-03-07T10:55:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-34.5592°, -58.4156°"
+        },
+        "end": {
+          "latLng": "-41.1512°, -71.1575°"
+        },
+        "distanceMeters": 1345000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-07T12:30:00-03:00",
+      "endTime": "2025-03-07T17:00:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
         "probability": 0.96,
         "topCandidate": {
+          "placeId": "ChIJ_MOCK_BARILOCHE_CAMPANARIO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.96,
+          "placeLocation": {
+            "latLng": "-41.0725°, -71.4886°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-08T09:30:00-03:00",
+      "endTime": "2025-03-08T15:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_BARILOCHE_TRAIL",
+          "semanticType": "UNKNOWN",
+          "probability": 0.94,
+          "placeLocation": {
+            "latLng": "-41.0512°, -71.5318°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-09T07:30:00-03:00",
+      "endTime": "2025-03-09T19:30:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-41.1335°, -71.3103°"
+        },
+        "end": {
+          "latLng": "-49.3315°, -72.8863°"
+        },
+        "distanceMeters": 965000,
+        "topCandidate": {
+          "type": "IN_PASSENGER_VEHICLE",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-09T07:30:00-03:00",
+      "endTime": "2025-03-09T19:30:00-03:00",
+      "timelinePath": [
+        {
+          "point": "-41.1335°, -71.3103°",
+          "time": "2025-03-09T07:30:00-03:00"
+        },
+        {
+          "point": "-41.9645°, -71.5335°",
+          "time": "2025-03-09T09:30:00-03:00"
+        },
+        {
+          "point": "-42.9141°, -71.3195°",
+          "time": "2025-03-09T11:30:00-03:00"
+        },
+        {
+          "point": "-45.7867°, -70.2602°",
+          "time": "2025-03-09T13:30:00-03:00"
+        },
+        {
+          "point": "-46.59°, -70.93°",
+          "time": "2025-03-09T15:30:00-03:00"
+        },
+        {
+          "point": "-48.7717°, -70.2583°",
+          "time": "2025-03-09T17:30:00-03:00"
+        },
+        {
+          "point": "-49.3315°, -72.8863°",
+          "time": "2025-03-09T19:30:00-03:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-03-10T06:00:00-03:00",
+      "endTime": "2025-03-10T09:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_CHALTEN_FITZROY",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "-49.327°, -72.8884°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-10T12:00:00-03:00",
+      "endTime": "2025-03-10T16:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_CHALTEN_LAGUNA",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "-49.2793°, -72.9888°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-11T15:00:00-03:00",
+      "endTime": "2025-03-11T16:25:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-50.2803°, -72.0531°"
+        },
+        "end": {
+          "latLng": "-54.8433°, -68.2958°"
+        },
+        "distanceMeters": 685000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-12T10:00:00-03:00",
+      "endTime": "2025-03-12T14:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.93,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_USHUAIA_LIGHTHOUSE",
+          "semanticType": "UNKNOWN",
+          "probability": 0.93,
+          "placeLocation": {
+            "latLng": "-54.8712°, -68.1217°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-13T14:00:00-03:00",
+      "endTime": "2025-03-13T18:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_USHUAIA_HARBOR",
+          "semanticType": "UNKNOWN",
+          "probability": 0.96,
+          "placeLocation": {
+            "latLng": "-54.8019°, -68.303°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-03-14T06:00:00-03:00",
+      "endTime": "2025-03-14T14:00:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-54.8433°, -68.2958°"
+        },
+        "end": {
+          "latLng": "-23.4356°, -46.4731°"
+        },
+        "distanceMeters": 3920000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-10T22:00:00-03:00",
+      "endTime": "2025-04-11T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-10T09:00:00-03:00",
+      "endTime": "2025-04-10T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-11T22:00:00-03:00",
+      "endTime": "2025-04-12T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-11T09:00:00-03:00",
+      "endTime": "2025-04-11T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-12T22:00:00-03:00",
+      "endTime": "2025-04-13T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-12T09:00:00-03:00",
+      "endTime": "2025-04-12T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-13T22:00:00-03:00",
+      "endTime": "2025-04-14T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-13T09:00:00-03:00",
+      "endTime": "2025-04-13T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-14T22:00:00-03:00",
+      "endTime": "2025-04-15T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-04-14T09:00:00-03:00",
+      "endTime": "2025-04-14T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-08T22:00:00-03:00",
+      "endTime": "2025-06-09T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-08T09:00:00-03:00",
+      "endTime": "2025-06-08T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-09T22:00:00-03:00",
+      "endTime": "2025-06-10T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-09T09:00:00-03:00",
+      "endTime": "2025-06-09T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-10T22:00:00-03:00",
+      "endTime": "2025-06-11T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-10T09:00:00-03:00",
+      "endTime": "2025-06-10T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-11T22:00:00-03:00",
+      "endTime": "2025-06-12T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-11T09:00:00-03:00",
+      "endTime": "2025-06-11T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-13T18:00:00-03:00",
+      "endTime": "2025-06-14T11:30:00+02:00",
+      "activity": {
+        "start": {
+          "latLng": "-23.4356°, -46.4731°"
+        },
+        "end": {
+          "latLng": "45.5053°, 12.3519°"
+        },
+        "distanceMeters": 9680000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-14T18:00:00+02:00",
+      "endTime": "2025-06-14T21:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_VENICE_CANAL",
+          "semanticType": "UNKNOWN",
           "probability": 0.96,
+          "placeLocation": {
+            "latLng": "45.438°, 12.3359°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-15T10:00:00+02:00",
+      "endTime": "2025-06-15T14:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_VENICE_BURANO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "45.4854°, 12.4167°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-16T09:25:00+02:00",
+      "endTime": "2025-06-16T11:39:00+02:00",
+      "activity": {
+        "start": {
+          "latLng": "45.4408°, 12.3155°"
+        },
+        "end": {
+          "latLng": "43.7764°, 11.2486°"
+        },
+        "distanceMeters": 256000,
+        "topCandidate": {
+          "type": "IN_TRAIN",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-16T09:25:00+02:00",
+      "endTime": "2025-06-16T11:39:00+02:00",
+      "timelinePath": [
+        {
+          "point": "45.4408°, 12.3155°",
+          "time": "2025-06-16T09:25:00+02:00"
+        },
+        {
+          "point": "45.4064°, 11.8768°",
+          "time": "2025-06-16T09:58:00+02:00"
+        },
+        {
+          "point": "44.8381°, 11.6198°",
+          "time": "2025-06-16T10:32:00+02:00"
+        },
+        {
+          "point": "44.4949°, 11.3426°",
+          "time": "2025-06-16T11:05:00+02:00"
+        },
+        {
+          "point": "43.7764°, 11.2486°",
+          "time": "2025-06-16T11:39:00+02:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-06-16T18:30:00+02:00",
+      "endTime": "2025-06-16T21:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_FLORENCE_DUOMO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "43.7629°, 11.2651°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-17T14:00:00+02:00",
+      "endTime": "2025-06-17T17:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_FLORENCE_OLTRARNO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.94,
+          "placeLocation": {
+            "latLng": "43.7687°, 11.2531°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-18T10:00:00+02:00",
+      "endTime": "2025-06-18T11:36:00+02:00",
+      "activity": {
+        "start": {
+          "latLng": "43.7764°, 11.2486°"
+        },
+        "end": {
+          "latLng": "41.9009°, 12.502°"
+        },
+        "distanceMeters": 274000,
+        "topCandidate": {
+          "type": "IN_TRAIN",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-18T10:00:00+02:00",
+      "endTime": "2025-06-18T11:36:00+02:00",
+      "timelinePath": [
+        {
+          "point": "43.7764°, 11.2486°",
+          "time": "2025-06-18T10:00:00+02:00"
+        },
+        {
+          "point": "43.4633°, 11.8796°",
+          "time": "2025-06-18T10:32:00+02:00"
+        },
+        {
+          "point": "42.7186°, 12.1107°",
+          "time": "2025-06-18T11:04:00+02:00"
+        },
+        {
+          "point": "41.9009°, 12.502°",
+          "time": "2025-06-18T11:36:00+02:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-06-18T16:00:00+02:00",
+      "endTime": "2025-06-18T19:00:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.98,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_ROME_COLOSSEUM",
+          "semanticType": "UNKNOWN",
+          "probability": 0.98,
+          "placeLocation": {
+            "latLng": "41.8902°, 12.4922°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-18T20:30:00+02:00",
+      "endTime": "2025-06-18T22:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_ROME_TREVI",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "41.9009°, 12.4833°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-19T19:30:00+02:00",
+      "endTime": "2025-06-19T22:45:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_ROME_TRASTEVERE",
+          "semanticType": "UNKNOWN",
+          "probability": 0.94,
+          "placeLocation": {
+            "latLng": "41.8895°, 12.4694°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-20T06:30:00+02:00",
+      "endTime": "2025-06-20T09:45:00+02:00",
+      "activity": {
+        "start": {
+          "latLng": "41.8902°, 12.4922°"
+        },
+        "end": {
+          "latLng": "40.6281°, 14.485°"
+        },
+        "distanceMeters": 268000,
+        "topCandidate": {
+          "type": "IN_PASSENGER_VEHICLE",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-20T06:30:00+02:00",
+      "endTime": "2025-06-20T09:45:00+02:00",
+      "timelinePath": [
+        {
+          "point": "41.8902°, 12.4922°",
+          "time": "2025-06-20T06:30:00+02:00"
+        },
+        {
+          "point": "41.491°, 13.829°",
+          "time": "2025-06-20T07:18:00+02:00"
+        },
+        {
+          "point": "40.8518°, 14.2681°",
+          "time": "2025-06-20T08:07:00+02:00"
+        },
+        {
+          "point": "40.6946°, 14.482°",
+          "time": "2025-06-20T08:56:00+02:00"
+        },
+        {
+          "point": "40.6281°, 14.485°",
+          "time": "2025-06-20T09:45:00+02:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-06-20T09:50:00+02:00",
+      "endTime": "2025-06-20T18:00:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.96,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_AMALFI_POSITANO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.96,
+          "placeLocation": {
+            "latLng": "40.6281°, 14.485°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-21T13:00:00+02:00",
+      "endTime": "2025-06-21T16:30:00+02:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.92,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_AMALFI_BOAT",
+          "semanticType": "UNKNOWN",
+          "probability": 0.92,
+          "placeLocation": {
+            "latLng": "40.6195°, 14.512°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-06-21T21:00:00+02:00",
+      "endTime": "2025-06-22T06:00:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "40.886°, 14.2908°"
+        },
+        "end": {
+          "latLng": "-23.4356°, -46.4731°"
+        },
+        "distanceMeters": 9420000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-10T22:00:00-03:00",
+      "endTime": "2025-07-11T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-10T09:00:00-03:00",
+      "endTime": "2025-07-10T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-11T22:00:00-03:00",
+      "endTime": "2025-07-12T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-11T09:00:00-03:00",
+      "endTime": "2025-07-11T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-12T22:00:00-03:00",
+      "endTime": "2025-07-13T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-07-12T09:00:00-03:00",
+      "endTime": "2025-07-12T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-12T22:00:00-03:00",
+      "endTime": "2025-09-13T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -37,11 +1131,11 @@
       "endTime": "2025-09-14T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.96,
+        "probability": 0.97,
         "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -69,11 +1163,11 @@
       "endTime": "2025-09-15T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.96,
+        "probability": 0.97,
         "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -101,11 +1195,11 @@
       "endTime": "2025-09-16T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.96,
+        "probability": 0.97,
         "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -133,11 +1227,11 @@
       "endTime": "2025-09-17T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.96,
+        "probability": 0.97,
         "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -165,11 +1259,11 @@
       "endTime": "2025-09-18T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.96,
+        "probability": 0.97,
         "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -193,15 +1287,211 @@
       }
     },
     {
-      "startTime": "2025-09-18T22:00:00-03:00",
-      "endTime": "2025-09-19T07:30:00-03:00",
+      "startTime": "2025-09-19T14:30:00-03:00",
+      "endTime": "2025-09-19T15:35:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-23.6261°, -46.6564°"
+        },
+        "end": {
+          "latLng": "-22.9105°, -43.1631°"
+        },
+        "distanceMeters": 366000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-19T16:30:00-03:00",
+      "endTime": "2025-09-20T08:45:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_RIO_IPANEMA",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "-22.9862°, -43.2036°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-20T09:00:00-03:00",
+      "endTime": "2025-09-20T09:40:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-22.9866°, -43.2044°"
+        },
+        "end": {
+          "latLng": "-22.9519°, -43.2105°"
+        },
+        "distanceMeters": 6200,
+        "topCandidate": {
+          "type": "IN_PASSENGER_VEHICLE",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-20T09:00:00-03:00",
+      "endTime": "2025-09-20T09:40:00-03:00",
+      "timelinePath": [
+        {
+          "point": "-22.9866°, -43.2044°",
+          "time": "2025-09-20T09:00:00-03:00"
+        },
+        {
+          "point": "-22.9765°, -43.2145°",
+          "time": "2025-09-20T09:13:00-03:00"
+        },
+        {
+          "point": "-22.9632°, -43.216°",
+          "time": "2025-09-20T09:26:00-03:00"
+        },
+        {
+          "point": "-22.9519°, -43.2105°",
+          "time": "2025-09-20T09:40:00-03:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-09-20T09:45:00-03:00",
+      "endTime": "2025-09-20T13:00:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
         "probability": 0.96,
         "topCandidate": {
+          "placeId": "ChIJ_MOCK_RIO_CORCOVADO",
+          "semanticType": "UNKNOWN",
+          "probability": 0.96,
+          "placeLocation": {
+            "latLng": "-22.9519°, -43.2105°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-20T15:15:00-03:00",
+      "endTime": "2025-09-20T15:55:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-22.9519°, -43.2105°"
+        },
+        "end": {
+          "latLng": "-22.9492°, -43.1545°"
+        },
+        "distanceMeters": 7400,
+        "topCandidate": {
+          "type": "IN_PASSENGER_VEHICLE",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-20T15:15:00-03:00",
+      "endTime": "2025-09-20T15:55:00-03:00",
+      "timelinePath": [
+        {
+          "point": "-22.9519°, -43.2105°",
+          "time": "2025-09-20T15:15:00-03:00"
+        },
+        {
+          "point": "-22.9482°, -43.192°",
+          "time": "2025-09-20T15:25:00-03:00"
+        },
+        {
+          "point": "-22.9518°, -43.1755°",
+          "time": "2025-09-20T15:35:00-03:00"
+        },
+        {
+          "point": "-22.955°, -43.1645°",
+          "time": "2025-09-20T15:45:00-03:00"
+        },
+        {
+          "point": "-22.9492°, -43.1545°",
+          "time": "2025-09-20T15:55:00-03:00"
+        }
+      ]
+    },
+    {
+      "startTime": "2025-09-20T16:00:00-03:00",
+      "endTime": "2025-09-20T19:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.95,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_RIO_SUGARLOAF",
+          "semanticType": "UNKNOWN",
+          "probability": 0.95,
+          "placeLocation": {
+            "latLng": "-22.9492°, -43.1545°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-21T09:00:00-03:00",
+      "endTime": "2025-09-21T12:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.93,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_RIO_PRAIA_VERMELHA",
+          "semanticType": "UNKNOWN",
+          "probability": 0.93,
+          "placeLocation": {
+            "latLng": "-22.955°, -43.1645°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-21T16:30:00-03:00",
+      "endTime": "2025-09-21T19:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.94,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_RIO_URCA",
+          "semanticType": "UNKNOWN",
+          "probability": 0.94,
+          "placeLocation": {
+            "latLng": "-22.9481°, -43.162°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-21T20:15:00-03:00",
+      "endTime": "2025-09-21T21:20:00-03:00",
+      "activity": {
+        "start": {
+          "latLng": "-22.9105°, -43.1631°"
+        },
+        "end": {
+          "latLng": "-23.6261°, -46.6564°"
+        },
+        "distanceMeters": 366000,
+        "topCandidate": {
+          "type": "FLYING",
+          "probability": 0.94
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-24T22:00:00-03:00",
+      "endTime": "2025-09-25T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
           "placeId": "ChIJ_MOCK_HOME_SP",
           "semanticType": "INFERRED_HOME",
-          "probability": 0.96,
+          "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
           }
@@ -209,8 +1499,8 @@
       }
     },
     {
-      "startTime": "2025-09-18T09:00:00-03:00",
-      "endTime": "2025-09-18T18:00:00-03:00",
+      "startTime": "2025-09-24T09:00:00-03:00",
+      "endTime": "2025-09-24T18:00:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
         "probability": 0.91,
@@ -225,90 +1515,8 @@
       }
     },
     {
-      "startTime": "2025-09-19T18:30:00-03:00",
-      "endTime": "2025-09-19T19:35:00-03:00",
-      "activity": {
-        "start": {
-          "latLng": "-23.6261°, -46.6564°"
-        },
-        "end": {
-          "latLng": "-22.9105°, -43.1631°"
-        },
-        "distanceMeters": 366000,
-        "topCandidate": {
-          "type": "FLYING",
-          "probability": 0.94
-        }
-      }
-    },
-    {
-      "startTime": "2025-09-19T20:15:00-03:00",
-      "endTime": "2025-09-20T09:00:00-03:00",
-      "visit": {
-        "hierarchyLevel": 0,
-        "probability": 0.92,
-        "topCandidate": {
-          "placeId": "ChIJ_MOCK_RIO_IPANEMA",
-          "semanticType": "UNKNOWN",
-          "probability": 0.92,
-          "placeLocation": {
-            "latLng": "-22.9847°, -43.1986°"
-          }
-        }
-      }
-    },
-    {
-      "startTime": "2025-09-20T10:00:00-03:00",
-      "endTime": "2025-09-20T13:30:00-03:00",
-      "visit": {
-        "hierarchyLevel": 0,
-        "probability": 0.94,
-        "topCandidate": {
-          "placeId": "ChIJ_MOCK_RIO_CORCOVADO",
-          "semanticType": "UNKNOWN",
-          "probability": 0.94,
-          "placeLocation": {
-            "latLng": "-22.9519°, -43.2105°"
-          }
-        }
-      }
-    },
-    {
-      "startTime": "2025-09-20T16:00:00-03:00",
-      "endTime": "2025-09-21T15:00:00-03:00",
-      "visit": {
-        "hierarchyLevel": 0,
-        "probability": 0.9,
-        "topCandidate": {
-          "placeId": "ChIJ_MOCK_RIO_URCA",
-          "semanticType": "UNKNOWN",
-          "probability": 0.9,
-          "placeLocation": {
-            "latLng": "-22.9492°, -43.1545°"
-          }
-        }
-      }
-    },
-    {
-      "startTime": "2025-09-21T17:00:00-03:00",
-      "endTime": "2025-09-21T18:05:00-03:00",
-      "activity": {
-        "start": {
-          "latLng": "-22.9105°, -43.1631°"
-        },
-        "end": {
-          "latLng": "-23.6261°, -46.6564°"
-        },
-        "distanceMeters": 366000,
-        "topCandidate": {
-          "type": "FLYING",
-          "probability": 0.94
-        }
-      }
-    },
-    {
-      "startTime": "2025-09-22T22:00:00-03:00",
-      "endTime": "2025-09-23T07:30:00-03:00",
+      "startTime": "2025-09-26T22:00:00-03:00",
+      "endTime": "2025-09-27T07:30:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
         "probability": 0.97,
@@ -323,17 +1531,17 @@
       }
     },
     {
-      "startTime": "2025-09-25T22:00:00-03:00",
-      "endTime": "2025-09-26T07:30:00-03:00",
+      "startTime": "2025-09-26T09:00:00-03:00",
+      "endTime": "2025-09-26T18:00:00-03:00",
       "visit": {
         "hierarchyLevel": 0,
-        "probability": 0.97,
+        "probability": 0.91,
         "topCandidate": {
-          "placeId": "ChIJ_MOCK_HOME_SP",
-          "semanticType": "INFERRED_HOME",
-          "probability": 0.97,
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
           "placeLocation": {
-            "latLng": "-23.5615°, -46.6559°"
+            "latLng": "-23.5874°, -46.6821°"
           }
         }
       }
@@ -350,6 +1558,22 @@
           "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-09-28T09:00:00-03:00",
+      "endTime": "2025-09-28T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
           }
         }
       }
@@ -811,22 +2035,6 @@
       }
     },
     {
-      "startTime": "2025-10-21T22:00:00-03:00",
-      "endTime": "2025-10-22T07:30:00-03:00",
-      "visit": {
-        "hierarchyLevel": 0,
-        "probability": 0.97,
-        "topCandidate": {
-          "placeId": "ChIJ_MOCK_HOME_SP",
-          "semanticType": "INFERRED_HOME",
-          "probability": 0.97,
-          "placeLocation": {
-            "latLng": "-23.5615°, -46.6559°"
-          }
-        }
-      }
-    },
-    {
       "startTime": "2025-10-22T22:00:00-03:00",
       "endTime": "2025-10-23T07:30:00-03:00",
       "visit": {
@@ -843,6 +2051,22 @@
       }
     },
     {
+      "startTime": "2025-10-22T09:00:00-03:00",
+      "endTime": "2025-10-22T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
       "startTime": "2025-10-23T22:00:00-03:00",
       "endTime": "2025-10-24T07:30:00-03:00",
       "visit": {
@@ -854,6 +2078,54 @@
           "probability": 0.97,
           "placeLocation": {
             "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-10-23T09:00:00-03:00",
+      "endTime": "2025-10-23T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-10-24T22:00:00-03:00",
+      "endTime": "2025-10-25T07:30:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.97,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_HOME_SP",
+          "semanticType": "INFERRED_HOME",
+          "probability": 0.97,
+          "placeLocation": {
+            "latLng": "-23.5615°, -46.6559°"
+          }
+        }
+      }
+    },
+    {
+      "startTime": "2025-10-24T09:00:00-03:00",
+      "endTime": "2025-10-24T18:00:00-03:00",
+      "visit": {
+        "hierarchyLevel": 0,
+        "probability": 0.91,
+        "topCandidate": {
+          "placeId": "ChIJ_MOCK_WORK_SP",
+          "semanticType": "INFERRED_WORK",
+          "probability": 0.91,
+          "placeLocation": {
+            "latLng": "-23.5874°, -46.6821°"
           }
         }
       }

@@ -17,7 +17,12 @@ import {
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { PlaceSearchInput } from '@/components/common/PlaceSearchInput';
-import { createDemoTrip } from '@/lib/demo/sample-trip';
+import {
+  createDemoTrip,
+  DEMO_TRIPS,
+  getDemoCoverUrl,
+  type DemoTripSlug,
+} from '@/lib/demo/sample-trip';
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
 import {
@@ -303,11 +308,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     }
   }
 
-  async function handleTryDemoTrip() {
+  async function handleTryDemoTrip(slug: DemoTripSlug) {
     setErrorMsg(null);
-    setBusyMessage('Loading Autumn in Japan 2025 demo trip…');
+    const chosen = DEMO_TRIPS.find((t) => t.slug === slug);
+    setBusyMessage(`Loading ${chosen?.title ?? 'demo trip'}…`);
     try {
-      const demo = await createDemoTrip((msg) => setBusyMessage(msg));
+      const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg));
       onTripCreated?.();
       router.push(`/studio/${demo.id}`);
     } catch (err) {
@@ -335,23 +341,23 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
   return (
     <div className="space-y-6">
-      {/* Instant Demo & Backup Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/25 bg-gradient-to-r from-rose-500/15 via-slate-900/90 to-sky-500/15 p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="font-display text-sm font-semibold text-white">
-              Want to test the 3D map &amp; MP4 exporter right now?
+      {/* 4 Example Demo Trips Gallery & Backup Bar */}
+      <div className="space-y-3 rounded-2xl border border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-slate-900/90 to-sky-500/10 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
+              <Sparkles className="h-4 w-4" />
             </div>
-            <p className="text-xs text-slate-400">
-              Load our bundled 4-stop Japan mock trip (13 real EXIF photos + Shinkansen Timeline.json).
-            </p>
+            <div>
+              <div className="font-display text-sm font-semibold text-white">
+                Instant Example Trips (4 Ready-to-Play Demos)
+              </div>
+              <p className="text-xs text-slate-400">
+                Click any mock trip to run our real EXIF + Timeline pipeline and jump straight into the 3D Studio.
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={Boolean(busyMessage)}
@@ -359,7 +365,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
           >
             <FileArchive className="h-3.5 w-3.5" />
-            Import Backup
+            Import Backup (.zip)
           </button>
           <input
             ref={backupInputRef}
@@ -368,16 +374,42 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             className="hidden"
             onChange={(e) => handleImportBackup(e.target.files)}
           />
+        </div>
 
-          <button
-            type="button"
-            disabled={Boolean(busyMessage)}
-            onClick={handleTryDemoTrip}
-            className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:bg-rose-400 disabled:opacity-50"
-          >
-            <Compass className="h-4 w-4" />
-            Try Demo Trip
-          </button>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {DEMO_TRIPS.map((demo) => (
+            <button
+              key={demo.slug}
+              type="button"
+              disabled={Boolean(busyMessage)}
+              onClick={() => handleTryDemoTrip(demo.slug)}
+              className="group relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950/90 text-left transition hover:border-rose-400/70 hover:shadow-lg hover:shadow-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={getDemoCoverUrl(demo)}
+                  alt={demo.title}
+                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
+                <span className="absolute left-2 top-2 rounded-full bg-slate-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-200 backdrop-blur">
+                  {demo.badge}
+                </span>
+                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white opacity-90 shadow transition group-hover:bg-rose-400">
+                  <Compass className="h-3 w-3" />
+                  Launch
+                </span>
+              </div>
+              <div className="p-2.5">
+                <div className="truncate font-display text-xs font-bold text-white">
+                  {demo.title}
+                </div>
+                <div className="mt-0.5 truncate text-[11px] text-slate-400">{demo.tagline}</div>
+                <div className="mt-1 font-mono text-[10px] text-slate-500">{demo.dateLabel}</div>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
 
