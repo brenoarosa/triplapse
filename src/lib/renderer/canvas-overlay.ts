@@ -1,0 +1,490 @@
+import type { Map as MapLibreMap } from 'maplibre-gl';
+import { MAP_THEMES, type MapThemePalette } from '@/lib/map/styles';
+import type { FrameState } from '@/types/render';
+import type { TransportMode, TripProject } from '@/types/trip';
+import {
+  drawActiveCollage,
+  drawRoundedRectPath,
+  type LoadedBitmapMap,
+} from './collage-layouts';
+
+function formatHudDate(ms: number): string {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+    .format(new Date(ms))
+    .toUpperCase();
+}
+
+/**
+ * Draw crisp OS-independent vector transport icons (no blurry/missing emoji fonts!).
+ */
+function drawTransportGlyph(
+  ctx: CanvasRenderingContext2D,
+  mode: TransportMode,
+  radius: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = radius * 0.16;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  const r = radius * 0.56;
+
+  if (mode === 'flight') {
+    // Classic clean jet silhouette pointing UP (-Y) so rotating by bearing aligns nose with route!
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.15);
+    ctx.lineTo(r * 0.22, -r * 0.25);
+    ctx.lineTo(r * 1.05, r * 0.18);
+    ctx.lineTo(r * 1.05, r * 0.42);
+    ctx.lineTo(r * 0.22, r * 0.22);
+    ctx.lineTo(r * 0.2, r * 0.78);
+    ctx.lineTo(r * 0.52, r * 1.0);
+    ctx.lineTo(r * 0.52, r * 1.12);
+    ctx.lineTo(0, r * 0.96);
+    ctx.lineTo(-r * 0.52, r * 1.12);
+    ctx.lineTo(-r * 0.52, r * 1.0);
+    ctx.lineTo(-r * 0.2, r * 0.78);
+    ctx.lineTo(-r * 0.22, r * 0.22);
+    ctx.lineTo(-r * 1.05, r * 0.42);
+    ctx.lineTo(-r * 1.05, r * 0.18);
+    ctx.lineTo(-r * 0.22, -r * 0.25);
+    ctx.closePath();
+    ctx.fill();
+  } else if (mode === 'train') {
+    // Sleek front-view Shinkansen / train glyph
+    drawRoundedRectPath(ctx, -r * 0.65, -r * 0.85, r * 1.3, r * 1.4, r * 0.32);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.58, -r * 0.1);
+    ctx.lineTo(r * 0.58, -r * 0.1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-r * 0.28, r * 0.24, r * 0.12, 0, Math.PI * 2);
+    ctx.arc(r * 0.28, r * 0.24, r * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.45, r * 0.58);
+    ctx.lineTo(-r * 0.72, r * 0.95);
+    ctx.moveTo(r * 0.45, r * 0.58);
+    ctx.lineTo(r * 0.72, r * 0.95);
+    ctx.stroke();
+  } else if (mode === 'car' || mode === 'bus') {
+    drawRoundedRectPath(ctx, -r * 0.85, -r * 0.25, r * 1.7, r * 0.72, r * 0.22);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.58, -r * 0.25);
+    ctx.lineTo(-r * 0.36, -r * 0.72);
+    ctx.lineTo(r * 0.36, -r * 0.72);
+    ctx.lineTo(r * 0.58, -r * 0.25);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-r * 0.45, r * 0.58, r * 0.18, 0, Math.PI * 2);
+    ctx.arc(r * 0.45, r * 0.58, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mode === 'ferry') {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.85, r * 0.15);
+    ctx.lineTo(r * 0.85, r * 0.15);
+    ctx.lineTo(r * 0.58, r * 0.72);
+    ctx.lineTo(-r * 0.58, r * 0.72);
+    ctx.closePath();
+    ctx.stroke();
+    drawRoundedRectPath(ctx, -r * 0.45, -r * 0.55, r * 0.9, r * 0.7, r * 0.12);
+    ctx.stroke();
+  } else {
+    // Walk: crisp pin/footstep dot + chevron
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.58, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.25);
+    ctx.lineTo(0, r * 0.25);
+    ctx.lineTo(-r * 0.42, r * 0.88);
+    ctx.moveTo(0, r * 0.25);
+    ctx.lineTo(r * 0.42, r * 0.88);
+    ctx.moveTo(-r * 0.42, -r * 0.02);
+    ctx.lineTo(r * 0.42, -r * 0.02);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawTimelineHud(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  project: TripProject,
+  frame: FrameState,
+  palette: MapThemePalette
+): void {
+  const s = width / 1080;
+  const isVertical = height > width;
+
+  const hudW = isVertical ? width * 0.84 : Math.min(width * 0.58, 760 * s);
+  const hudH = 98 * s;
+  const hudX = (width - hudW) / 2;
+  const hudY = isVertical ? height * 0.055 : 28 * s;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+  ctx.shadowBlur = 24 * s;
+  ctx.shadowOffsetY = 8 * s;
+  drawRoundedRectPath(ctx, hudX, hudY, hudW, hudH, 24 * s);
+  ctx.fillStyle = palette.hudBg;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+
+  ctx.strokeStyle = palette.hudBorder;
+  ctx.lineWidth = 1.5 * s;
+  ctx.stroke();
+
+  const activeStop = project.stops[Math.max(0, frame.activeStopIndex)];
+  const padX = 28 * s;
+
+  // Top row: Active stop label on left + Date chip on right
+  ctx.fillStyle = palette.hudText;
+  ctx.font = `700 ${Math.round(26 * s)}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const stopTitle = activeStop
+    ? activeStop.region
+      ? `${activeStop.name}, ${activeStop.region}`
+      : activeStop.name
+    : project.title;
+  ctx.fillText(stopTitle, hudX + padX, hudY + 34 * s, hudW * 0.56);
+
+  ctx.fillStyle = palette.accent;
+  ctx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'right';
+  ctx.fillText(formatHudDate(frame.currentDateMs), hudX + hudW - padX, hudY + 34 * s);
+
+  // Bottom row: Itinerary timeline progress bar with stop tick dots
+  const barX = hudX + padX;
+  const barY = hudY + 68 * s;
+  const barW = hudW - padX * 2;
+  const barH = 8 * s;
+
+  drawRoundedRectPath(ctx, barX, barY - barH / 2, barW, barH, barH / 2);
+  ctx.fillStyle = palette.hudBorder;
+  ctx.fill();
+
+  const fillW = Math.max(barH, barW * frame.overallProgress);
+  drawRoundedRectPath(ctx, barX, barY - barH / 2, fillW, barH, barH / 2);
+  ctx.fillStyle = palette.accent;
+  ctx.fill();
+
+  // Stop marker dots along the timeline bar
+  const count = project.stops.length;
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0.5 : i / (count - 1);
+    const dotX = barX + barW * frac;
+    const reached = i <= frame.activeStopIndex;
+    ctx.beginPath();
+    ctx.arc(dotX, barY, (reached ? 7 : 5) * s, 0, Math.PI * 2);
+    ctx.fillStyle = reached ? palette.accent : palette.cardBg;
+    ctx.fill();
+    ctx.strokeStyle = palette.cardBg;
+    ctx.lineWidth = 2.5 * s;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawIntroCard(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  project: TripProject,
+  opacity: number,
+  palette: MapThemePalette
+): void {
+  if (opacity <= 0.01) return;
+  const s = width / 1080;
+
+  ctx.save();
+  ctx.globalAlpha = opacity;
+
+  // Soft vignette behind title for readability over any map tile
+  const grad = ctx.createRadialGradient(
+    width / 2,
+    height / 2,
+    width * 0.08,
+    width / 2,
+    height / 2,
+    Math.max(width, height) * 0.6
+  );
+  grad.addColorStop(0, 'rgba(9, 13, 22, 0.58)');
+  grad.addColorStop(1, 'rgba(9, 13, 22, 0.15)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle eyebrow pill
+  const pillText = `${project.stops.length} STOPS  •  ${project.photos.length} MEMORIES`;
+  ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
+  const pillW = ctx.measureText(pillText).width + 48 * s;
+  const pillH = 48 * s;
+  drawRoundedRectPath(ctx, (width - pillW) / 2, height * 0.42 - pillH - 22 * s, pillW, pillH, 24 * s);
+  ctx.fillStyle = palette.accent;
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(pillText, width / 2, height * 0.42 - pillH / 2 - 22 * s);
+
+  // Main Title
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 24 * s;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${Math.round(74 * s)}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.fillText(project.title, width / 2, height * 0.46, width * 0.86);
+
+  // Subtitle / Date range
+  if (project.subtitle) {
+    ctx.font = `600 ${Math.round(30 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    ctx.fillText(project.subtitle, width / 2, height * 0.46 + 68 * s, width * 0.8);
+  }
+
+  ctx.restore();
+}
+
+function drawOutroStatsCard(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  project: TripProject,
+  frame: FrameState,
+  palette: MapThemePalette
+): void {
+  const outro = frame.outroState;
+  if (!outro || outro.opacity <= 0.01) return;
+
+  const s = width / 1080;
+  const isVertical = height > width;
+  const cardW = isVertical ? width * 0.84 : Math.min(width * 0.56, 720 * s);
+  const cardH = 260 * s;
+  const cardX = (width - cardW) / 2;
+  const cardY = isVertical ? height * 0.62 : height * 0.62;
+
+  ctx.save();
+  ctx.globalAlpha = outro.opacity;
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+  ctx.shadowBlur = 32 * s;
+  ctx.shadowOffsetY = 12 * s;
+  drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 30 * s);
+  ctx.fillStyle = palette.hudBg;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = palette.hudBorder;
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
+
+  // Header
+  ctx.fillStyle = palette.hudText;
+  ctx.font = `800 ${Math.round(34 * s)}px "Space Grotesk", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(project.title, width / 2, cardY + 52 * s, cardW - 48 * s);
+
+  if (project.subtitle) {
+    ctx.fillStyle = palette.hudSubtext;
+    ctx.font = `600 ${Math.round(20 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.fillText(project.subtitle, width / 2, cardY + 90 * s, cardW - 48 * s);
+  }
+
+  // 4-column animated stats strip
+  const distVal =
+    project.settings.distanceUnit === 'mi'
+      ? Math.round(outro.stats.totalKm * 0.621371)
+      : outro.stats.totalKm;
+  const distUnit = project.settings.distanceUnit.toUpperCase();
+  const countUp = outro.revealProgress;
+
+  const metrics = [
+    { value: `${Math.round(distVal * countUp).toLocaleString()}`, label: distUnit },
+    { value: `${Math.max(1, Math.round(outro.stats.days * countUp))}`, label: 'DAYS' },
+    { value: `${Math.max(1, Math.round(outro.stats.stops * countUp))}`, label: 'STOPS' },
+    { value: `${Math.max(1, Math.round(outro.stats.photos * countUp))}`, label: 'PHOTOS' },
+  ];
+
+  const colW = (cardW - 48 * s) / 4;
+  metrics.forEach((m, idx) => {
+    const mx = cardX + 24 * s + colW * idx + colW / 2;
+    ctx.fillStyle = palette.accent;
+    ctx.font = `800 ${Math.round(44 * s)}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.fillText(m.value, mx, cardY + 168 * s);
+
+    ctx.fillStyle = palette.hudSubtext;
+    ctx.font = `700 ${Math.round(16 * s)}px "JetBrains Mono", monospace`;
+    ctx.fillText(m.label, mx, cardY + 212 * s);
+  });
+
+  ctx.restore();
+}
+
+function drawAttribution(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: MapThemePalette
+): void {
+  const s = width / 1080;
+  const text = '© OpenStreetMap  •  Travel Ticks';
+  ctx.save();
+  ctx.font = `600 ${Math.round(17 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  const tw = ctx.measureText(text).width;
+  const padX = 16 * s;
+  const pillW = tw + padX * 2;
+  const pillH = 34 * s;
+  const x = 28 * s;
+  const y = height - pillH - 28 * s;
+
+  drawRoundedRectPath(ctx, x, y, pillW, pillH, 17 * s);
+  ctx.fillStyle = palette.hudBg;
+  ctx.globalAlpha = 0.72;
+  ctx.fill();
+
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = palette.hudText;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + padX, y + pillH / 2);
+  ctx.restore();
+}
+
+/**
+ * Draw the complete synchronized Canvas2D overlay (Timeline HUD, projected Transport Badge,
+ * Stop Photo Collage, Intro/Outro cards, and OpenStreetMap attribution).
+ * Used identically for both live preview AND WebCodecs MP4 export.
+ */
+export function drawFrameOverlay(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  project: TripProject,
+  frame: FrameState,
+  map: MapLibreMap | null,
+  bitmaps: LoadedBitmapMap,
+  options?: { clearFirst?: boolean }
+): void {
+  if (options?.clearFirst) {
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  const palette = MAP_THEMES[project.settings.mapTheme];
+  const s = width / 1080;
+
+  // 1. Projected Stop Labels on the map (for visited stops)
+  if (map) {
+    ctx.save();
+    for (let i = 0; i < project.stops.length; i++) {
+      const stop = project.stops[i];
+      if (i > frame.activeStopIndex && frame.segmentType !== 'outro') continue;
+      const pt = map.project([stop.center.lng, stop.center.lat]);
+      if (pt.x < -60 || pt.x > width + 60 || pt.y < -40 || pt.y > height + 40) continue;
+
+      const isCurrent = i === frame.activeStopIndex && frame.segmentType === 'stop';
+      ctx.font = `${isCurrent ? 700 : 600} ${Math.round((isCurrent ? 23 : 19) * s)}px "Space Grotesk", system-ui, sans-serif`;
+      const label = stop.name;
+      const tw = ctx.measureText(label).width;
+      const pillW = tw + 24 * s;
+      const pillH = 34 * s;
+      const px = pt.x - pillW / 2;
+      const py = pt.y + 16 * s;
+
+      drawRoundedRectPath(ctx, px, py, pillW, pillH, 17 * s);
+      ctx.fillStyle = isCurrent ? palette.accent : palette.hudBg;
+      ctx.shadowColor = 'rgba(0,0,0,0.22)';
+      ctx.shadowBlur = 10 * s;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+
+      ctx.fillStyle = isCurrent ? '#ffffff' : palette.hudText;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, pt.x, py + pillH / 2 + 1 * s);
+    }
+    ctx.restore();
+  }
+
+  // 2. Active Transport Badge projected cleanly onto route tip
+  if (frame.activeTransport && map) {
+    const pt = map.project(frame.activeTransport.position);
+    const radius = 26 * s;
+    ctx.save();
+    ctx.translate(pt.x, pt.y);
+
+    // Outer glowing badge
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+    ctx.shadowBlur = 16 * s;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = palette.accent;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5 * s;
+    ctx.stroke();
+
+    // Rotate plane nose along heading relative to camera bearing; keep land icons upright
+    if (frame.activeTransport.mode === 'flight') {
+      const relativeHeading = frame.activeTransport.bearingDeg - frame.camera.bearing;
+      ctx.rotate((relativeHeading * Math.PI) / 180);
+    }
+
+    drawTransportGlyph(ctx, frame.activeTransport.mode, radius, '#ffffff');
+    ctx.restore();
+  }
+
+  // 3. Active Stop Collage Popup
+  if (frame.activeCollage) {
+    const activeStop = project.stops[frame.activeStopIndex];
+    const pinPos =
+      activeStop && map
+        ? map.project([activeStop.center.lng, activeStop.center.lat])
+        : undefined;
+    drawActiveCollage(
+      ctx,
+      width,
+      height,
+      frame.activeCollage,
+      bitmaps,
+      palette,
+      pinPos ? { x: pinPos.x, y: pinPos.y } : undefined
+    );
+  }
+
+  // 4. Top Timeline HUD
+  if (project.settings.showTimelineHud && frame.introOpacity < 0.85) {
+    ctx.save();
+    ctx.globalAlpha = 1 - frame.introOpacity;
+    drawTimelineHud(ctx, width, height, project, frame, palette);
+    ctx.restore();
+  }
+
+  // 5. Intro Title Card
+  if (project.settings.showIntro && frame.introOpacity > 0.01) {
+    drawIntroCard(ctx, width, height, project, frame.introOpacity, palette);
+  }
+
+  // 6. Outro Trip Stats Card
+  if (project.settings.showOutroStats && frame.outroState) {
+    drawOutroStatsCard(ctx, width, height, project, frame, palette);
+  }
+
+  // 7. Attribution Watermark
+  drawAttribution(ctx, width, height, palette);
+}

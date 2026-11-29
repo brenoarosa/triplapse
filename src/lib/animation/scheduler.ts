@@ -1,0 +1,126 @@
+import type { CueSegment, RenderSchedule } from '@/types/render';
+import type { TripProject } from '@/types/trip';
+
+/**
+ * Compute deterministic segment timing across Intro, Stops, Travel Legs, and Outro.
+ * Honors Auto duration or fixed 15s / 30s / 60s presets cleanly.
+ */
+export function buildRenderSchedule(project: TripProject): RenderSchedule {
+  const { stops, legs, settings } = project;
+  if (stops.length === 0) {
+    return {
+      segments: [{ type: 'intro', startMs: 0, endMs: 3000 }],
+      totalDurationMs: 3000,
+    };
+  }
+
+  interface DraftSeg {
+    type: CueSegment['type'];
+    stopIndex?: number;
+    stopId?: string;
+    legIndex?: number;
+    legId?: string;
+    baseMs: number;
+    minMs: number;
+  }
+
+  const drafts: DraftSeg[] = [];
+
+  if (settings.showIntro) {
+    drafts.push({ type: 'intro', baseMs: 2000, minMs: 1100 });
+  }
+
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    const hasPhotos = stop.featuredPhotoIds.length > 0;
+    const baseStopMs = stop.holdDurationMs ?? (hasPhotos ? 3200 : 1800);
+    drafts.push({
+      type: 'stop',
+      stopIndex: i,
+      stopId: stop.id,
+      baseMs: baseStopMs,
+      minMs: hasPhotos ? 1500 : 1000,
+    });
+
+    if (i < legs.length) {
+      const leg = legs[i];
+      // Scale leg travel duration smoothly by log10(distance) so long flights breathe nicely
+      const distFactor = Math.max(0, Math.min(1, Math.log10(Math.max(10, leg.distanceKm)) / 3.8));
+      const baseLegMs = Math.round(1600 + distFactor * 1200);
+      drafts.push({
+        type: 'leg',
+        legIndex: i,
+        legId: leg.id,
+        baseMs: baseLegMs,
+        minMs: 900,
+      });
+    }
+  }
+
+  if (settings.showOutroStats) {
+    drafts.push({ type: 'outro', baseMs: 2800, minMs: 1600 });
+  }
+
+  const naturalTotalMs = drafts.reduce((sum, d) => sum + d.baseMs, 0);
+  const targetTotalMs =
+    settings.durationPreset === 'auto'
+      ? Math.max(10_000, Math.min(75_000, naturalTotalMs))
+      : settings.durationPreset * 1000;
+
+  const scale = naturalTotalMs > 0 ? targetTotalMs / naturalTotalMs : 1;
+
+  // Apply proportional scaling with floor clamping
+  const durations = drafts.map((d) => Math.max(d.minMs, Math.round(d.baseMs * scale)));
+  const scaledTotal = durations.reduce((a, b) => a + b, 0);
+
+  // If fixed preset is requested and we have slack above minimums, normalize cleanly to exact target
+  if (settings.durationPreset !== 'auto' && Math.abs(scaledTotal - targetTotalMs) > 50 && scaledTotal > 0) {
+    const minTotal = drafts.reduce((a, b) => a + b.minMs, 0);
+    if (targetTotalMs >= minTotal) {
+      const remainingTarget = targetTotalMs - minTotal;
+      const baseAboveMin = drafts.reduce((a, d) => a + Math.max(0, d.baseMs - d.minMs), 0);
+      if (baseAboveMin > 0) {
+        for (let i = 0; i < drafts.length; i++) {
+          const weight = Math.max(0, drafts[i].baseMs - drafts[i].minMs) / baseAboveMin;
+          durations[i] = Math.round(drafts[i].minMs + remainingTarget * weight);
+        }
+      }
+    }
+  }
+
+  const segments: CueSegment[] = [];
+  let cursor = 0;
+  for (let i = 0; i < drafts.length; i++) {
+    const d = drafts[i];
+    const startMs = cursor;
+    const endMs = cursor + durations[i];
+    cursor = endMs;
+
+    if (d.type === 'intro') {
+      segments.push({ type: 'intro', startMs, endMs });
+    } else if (d.type === 'outro') {
+      segments.push({ type: 'outro', startMs, endMs });
+    } else if (d.type === 'stop') {
+      segments.push({
+        type: 'stop',
+        stopIndex: d.stopIndex!,
+        stopId: d.stopId!,
+        startMs,
+        endMs,
+      });
+    } else {
+      segments.push({
+        type: 'leg',
+        legIndex: d.legIndex!,
+        legId: d.legId!,
+        startMs,
+        endMs,
+      });
+    }
+  }
+
+  return {
+    segments,
+    totalDurationMs: Math.max(1000, cursor),
+  };
+}

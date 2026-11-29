@@ -1,0 +1,173 @@
+import { haversineKm } from '@/lib/geo/math';
+import type { GeoPoint } from '@/types/trip';
+
+export interface GeocodedPlace {
+  name: string;
+  region?: string;
+  location: GeoPoint;
+}
+
+// Built-in offline fallback table for instant resolution even without network access
+const WELL_KNOWN_PLACES: Array<{ name: string; region: string; lat: number; lng: number; radiusKm: number }> = [
+  { name: 'Tokyo', region: 'Japan', lat: 35.6762, lng: 139.6503, radiusKm: 35 },
+  { name: 'Hakone', region: 'Japan', lat: 35.2324, lng: 139.1069, radiusKm: 22 },
+  { name: 'Kyoto', region: 'Japan', lat: 35.0116, lng: 135.7681, radiusKm: 20 },
+  { name: 'Osaka', region: 'Japan', lat: 34.6937, lng: 135.5023, radiusKm: 22 },
+  { name: 'Nara', region: 'Japan', lat: 34.6851, lng: 135.8048, radiusKm: 15 },
+  { name: 'Rio de Janeiro', region: 'Brazil', lat: -22.9068, lng: -43.1729, radiusKm: 30 },
+  { name: 'São Paulo', region: 'Brazil', lat: -23.5505, lng: -46.6333, radiusKm: 35 },
+  { name: 'Rome', region: 'Italy', lat: 41.9028, lng: 12.4964, radiusKm: 25 },
+  { name: 'Florence', region: 'Italy', lat: 43.7696, lng: 11.2558, radiusKm: 18 },
+  { name: 'Venice', region: 'Italy', lat: 45.4408, lng: 12.3155, radiusKm: 18 },
+  { name: 'Paris', region: 'France', lat: 48.8566, lng: 2.3522, radiusKm: 28 },
+  { name: 'London', region: 'United Kingdom', lat: 51.5074, lng: -0.1278, radiusKm: 30 },
+  { name: 'Lisbon', region: 'Portugal', lat: 38.7223, lng: -9.1393, radiusKm: 22 },
+  { name: 'Porto', region: 'Portugal', lat: 41.1579, lng: -8.6291, radiusKm: 18 },
+  { name: 'Barcelona', region: 'Spain', lat: 41.3874, lng: 2.1686, radiusKm: 22 },
+  { name: 'New York', region: 'United States', lat: 40.7128, lng: -74.006, radiusKm: 30 },
+  { name: 'San Francisco', region: 'United States', lat: 37.7749, lng: -122.4194, radiusKm: 22 },
+];
+
+const memoryReverseCache = new Map<string, { name: string; region?: string }>();
+const memoryForwardCache = new Map<string, GeocodedPlace[]>();
+
+function reverseCacheKey(pt: GeoPoint): string {
+  return `${pt.lat.toFixed(2)},${pt.lng.toFixed(2)}`;
+}
+
+function matchWellKnownReverse(pt: GeoPoint): { name: string; region: string } | null {
+  let best: { name: string; region: string; dist: number } | null = null;
+  for (const place of WELL_KNOWN_PLACES) {
+    const dist = haversineKm(pt, { lat: place.lat, lng: place.lng });
+    if (dist <= place.radiusKm && (!best || dist < best.dist)) {
+      best = { name: place.name, region: place.region, dist };
+    }
+  }
+  return best ? { name: best.name, region: best.region } : null;
+}
+
+/**
+ * Reverse geocode a coordinate into a clean city/landmark name + region.
+ * Uses in-memory cache → optional Photon API → offline well-known fallback.
+ */
+export async function reverseGeocode(
+  pt: GeoPoint,
+  options?: { allowNetwork?: boolean; preferLandmark?: boolean }
+): Promise<{ name: string; region?: string } | null> {
+  const key = reverseCacheKey(pt);
+  const cached = memoryReverseCache.get(key);
+  if (cached) return cached;
+
+  const allowNetwork = options?.allowNetwork ?? typeof window !== 'undefined';
+
+  if (allowNetwork) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const url = `https://photon.komoot.io/reverse?lat=${pt.lat}&lon=${pt.lng}&lang=en`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          features?: Array<{ properties?: Record<string, string> }>;
+        };
+        const props = data.features?.[0]?.properties;
+        if (props) {
+          const name = options?.preferLandmark
+            ? props.name || props.district || props.city || props.town || props.county
+            : props.city || props.town || props.county || props.district || props.name;
+          const region = props.country || props.state;
+          if (name) {
+            const result = { name, region };
+            memoryReverseCache.set(key, result);
+            return result;
+          }
+        }
+      }
+    } catch {
+      // Fall back silently to offline table
+    }
+  }
+
+  const offline = matchWellKnownReverse(pt);
+  if (offline) {
+    memoryReverseCache.set(key, offline);
+    return offline;
+  }
+
+  return null;
+}
+
+/**
+ * Forward geocode a place search query into candidate places (for Quick Stop & Date Builder).
+ */
+export async function searchPlaces(
+  query: string,
+  options?: { allowNetwork?: boolean; limit?: number }
+): Promise<GeocodedPlace[]> {
+  const normalized = query.trim().toLowerCase();
+  if (normalized.length < 2) return [];
+
+  const cached = memoryForwardCache.get(normalized);
+  if (cached) return cached;
+
+  const limit = options?.limit ?? 5;
+  const allowNetwork = options?.allowNetwork ?? typeof window !== 'undefined';
+
+  if (allowNetwork) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4000);
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=${limit}&lang=en`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          features?: Array<{
+            geometry?: { coordinates?: [number, number] };
+            properties?: Record<string, string>;
+          }>;
+        };
+        const results: GeocodedPlace[] = [];
+        for (const f of data.features ?? []) {
+          const coords = f.geometry?.coordinates;
+          const props = f.properties;
+          if (!coords || !props) continue;
+          const name = props.name || props.city || props.town;
+          if (!name) continue;
+          const regionParts = [props.state, props.country].filter(Boolean);
+          results.push({
+            name,
+            region: regionParts.join(', ') || undefined,
+            location: { lat: coords[1], lng: coords[0] },
+          });
+        }
+        if (results.length > 0) {
+          memoryForwardCache.set(normalized, results);
+          return results;
+        }
+      }
+    } catch {
+      // Fall back to offline table
+    }
+  }
+
+  const offlineMatches: GeocodedPlace[] = WELL_KNOWN_PLACES.filter(
+    (p) =>
+      p.name.toLowerCase().includes(normalized) ||
+      p.region.toLowerCase().includes(normalized)
+  )
+    .slice(0, limit)
+    .map((p) => ({
+      name: p.name,
+      region: p.region,
+      location: { lat: p.lat, lng: p.lng },
+    }));
+
+  if (offlineMatches.length > 0) {
+    memoryForwardCache.set(normalized, offlineMatches);
+  }
+  return offlineMatches;
+}
