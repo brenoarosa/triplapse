@@ -1,0 +1,21 @@
+# Dependencies & Next.js build outputs
+node_modules/
+.next/
+out/
+dist/
+coverage/
+.vercel/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+
+# Derived/redundant mock-data binaries (regenerate in 1s via `python3 scripts/generate-mock-data.py`)
+mock-data/sources/
+mock-data/photos-no-gps/
+mock-data/*.zip
