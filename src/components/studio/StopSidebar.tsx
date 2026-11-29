@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { PlaceSearchInput } from '@/components/common/PlaceSearchInput';
-import { useStudioStore } from '@/store/studio-store';
+import { useStudioStore, type AddStopPosition } from '@/store/studio-store';
 import type { CollageLayout, TransportMode } from '@/types/trip';
 
 interface StopSidebarProps {
@@ -68,8 +68,23 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
   const setPinPickingMode = useStudioStore((s) => s.setPinPickingMode);
 
   const [showAddStop, setShowAddStop] = useState(false);
+  const [addPosition, setAddPosition] = useState<AddStopPosition>('start');
 
   if (!project) return null;
+
+  const selectedStopIndex = selectedStopId
+    ? project.stops.findIndex((s) => s.id === selectedStopId)
+    : -1;
+  const effectiveAddPosition: AddStopPosition =
+    addPosition === 'after-selected' && selectedStopIndex < 0 ? 'end' : addPosition;
+  const positionOptions: Array<{ id: AddStopPosition; label: string }> = [
+    { id: 'start', label: 'Start' },
+    ...(selectedStopIndex >= 0
+      ? [{ id: 'after-selected' as const, label: `After #${selectedStopIndex + 1}` }]
+      : []),
+    { id: 'end', label: 'End' },
+    { id: 'both', label: 'Round-trip' },
+  ];
 
   return (
     <aside className="flex h-full w-full flex-col border-r border-slate-800/90 bg-slate-950/80 lg:w-80 xl:w-[340px]">
@@ -78,31 +93,70 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
           <h2 className="font-display text-sm font-semibold text-white">
             Itinerary Stops ({project.stops.length})
           </h2>
-          <p className="text-[11px] text-slate-500">Click any stop to preview &amp; edit collage</p>
+          <p className="text-[11px] text-slate-500">Click any stop to preview or add waypoints</p>
         </div>
         <button
           type="button"
           onClick={() => setShowAddStop((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-rose-500/60 hover:text-white"
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+            showAddStop
+              ? 'border-rose-500 bg-rose-500/20 text-rose-200'
+              : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-rose-500/60 hover:text-white'
+          }`}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add
+          Add Stop
         </button>
       </div>
 
       {showAddStop && (
-        <div className="border-b border-slate-800 bg-slate-900/80 p-3">
+        <div className="space-y-2.5 border-b border-slate-800 bg-slate-900/90 p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Insert photo-free stop at:
+            </span>
+          </div>
+          <div
+            className={`grid gap-1 rounded-lg bg-slate-950 p-0.5 text-[11px] ${
+              positionOptions.length === 4 ? 'grid-cols-2' : 'grid-cols-3'
+            }`}
+          >
+            {positionOptions.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setAddPosition(opt.id)}
+                className={`rounded-md py-1 font-medium transition ${
+                  effectiveAddPosition === opt.id
+                    ? 'bg-rose-500 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           <PlaceSearchInput
-            placeholder="Search city or landmark to add…"
+            placeholder={
+              effectiveAddPosition === 'both'
+                ? 'Home city (e.g. São Paulo) — adds start & return…'
+                : 'Search city or landmark (e.g. São Paulo, Valparaíso)…'
+            }
             onSelect={(place) => {
-              addStop({
-                name: place.name,
-                region: place.region,
-                center: place.location,
-              });
+              addStop(
+                {
+                  name: place.name,
+                  region: place.region,
+                  center: place.location,
+                },
+                effectiveAddPosition
+              );
               setShowAddStop(false);
             }}
           />
+          <p className="text-[10px] text-slate-500">
+            No photos required — reorder freely with ↑↓ arrows anytime.
+          </p>
         </div>
       )}
 
@@ -147,8 +201,16 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       )}
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      {toDateInputVal(stop.startMs)} → {toDateInputVal(stop.endMs)} ·{' '}
-                      {stop.featuredPhotoIds.length}/{photoCount} photos
+                      {toDateInputVal(stop.startMs)}
+                      {toDateInputVal(stop.endMs) !== toDateInputVal(stop.startMs)
+                        ? ` → ${toDateInputVal(stop.endMs)}`
+                        : ''}{' '}
+                      ·{' '}
+                      {photoCount === 0 ? (
+                        <span className="text-sky-400/90">Waypoint (no photos)</span>
+                      ) : (
+                        `${stop.featuredPhotoIds.length}/${photoCount} photos`
+                      )}
                     </div>
                   </div>
 
@@ -235,41 +297,44 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       </div>
                     </div>
 
-                    {/* Collage Layout Picker */}
-                    <div>
-                      <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                        <LayoutGrid className="h-3 w-3" />
-                        Collage Style
-                      </label>
-                      <div className="grid grid-cols-4 gap-1">
-                        {COLLAGE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setStopCollageLayout(stop.id, opt.id)}
-                            className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-medium transition ${
-                              stop.collageLayout === opt.id
-                                ? 'border-rose-500 bg-rose-500/20 text-rose-200'
-                                : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                    {/* Collage Layout Picker (only relevant when stop has photos) */}
+                    {stop.allPhotoIds.length > 0 && (
+                      <div>
+                        <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                          <LayoutGrid className="h-3 w-3" />
+                          Collage Style
+                        </label>
+                        <div className="grid grid-cols-4 gap-1">
+                          {COLLAGE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setStopCollageLayout(stop.id, opt.id)}
+                              className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-medium transition ${
+                                stop.collageLayout === opt.id
+                                  ? 'border-rose-500 bg-rose-500/20 text-rose-200'
+                                  : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Featured Collage Photo Picker (up to 4) */}
+                    {/* Featured Collage Photo Picker (0..4) */}
                     <div>
                       <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-slate-500">
-                        <span>Collage Photos (select 1–4)</span>
+                        <span>Collage Photos (0–4)</span>
                         <span className="font-mono text-rose-400">
                           {stop.featuredPhotoIds.length}/4
                         </span>
                       </div>
                       {stop.allPhotoIds.length === 0 ? (
-                        <p className="rounded-lg border border-dashed border-slate-800 py-3 text-center text-[11px] text-slate-500">
-                          No photos assigned to this stop yet.
+                        <p className="rounded-lg border border-dashed border-slate-800 px-2 py-2.5 text-center text-[11px] text-slate-400">
+                          Photo-free waypoint (e.g. Home departure, return, or layover) — shows a
+                          brief centered map beat before flying to the next stop.
                         </p>
                       ) : (
                         <div className="grid grid-cols-4 gap-1.5">

@@ -44,7 +44,7 @@ export interface TripStop {
   startMs: number;
   endMs: number;
   allPhotoIds: string[];
-  featuredPhotoIds: string[]; // 1..4 curated photos displayed in popup collage
+  featuredPhotoIds: string[]; // 0..4 curated photos displayed in popup collage (0 = transit/home stop)
   collageLayout: CollageLayout;
   customZoom?: number;
   holdDurationMs?: number;

@@ -168,7 +168,7 @@ export interface TripStop {
   startMs: number;
   endMs: number;
   allPhotoIds: string[];
-  featuredPhotoIds: string[]; // 1..4 curated photos displayed in popup collage
+  featuredPhotoIds: string[]; // 0..4 curated photos displayed in popup collage (0 = photo-free waypoint)
   collageLayout: CollageLayout;
   customZoom?: number;
   holdDurationMs?: number;
@@ -322,8 +322,8 @@ export interface ExportDiagnostics {
 - **Scheduler (`scheduler.ts`):** Allocates contiguous segments (`intro`, `stop`, `leg`, `outro`) honoring `Auto` (`10s–75s` clamped, legs log-scaled by distance) or exact `15s` / `30s` / `60s` presets.
 - **Frame State (`frame-state.ts`):**
   - **Intro:** Smooth push-in from full-trip overview to Stop 0 while fading the title card out cleanly over the final 35%.
-  - **Stop:** Tilted 3D framing (`pitch: 46° → 52°`, subtle `-5° → +6°` bearing sweep) with north-shifted center so the pin sits in the lower third while the collage floats unobstructed in the upper-middle safe zone. Collage transitions cleanly through `enter` (spring `easeOutBack`), `hold` (slow 4.5% Ken Burns drift), and `exit`.
-  - **Travel Leg:** `easeInOutCubic` progression along the polyline with dynamic midpoint zoom-out scaled by `log10(distanceKm)` and oriented `activeTransport` heading.
+  - **Stop:** Tilted 3D framing (`pitch: 46° → 52°`, subtle `-5° → +6°` bearing sweep). Stops with photos shift north so the pin sits below the collage (`enter` spring `easeOutBack`, `hold` 4.5% Ken Burns drift, `exit`); photo-free waypoints (e.g. Home departure/return or layovers) play a crisp `1.15s` centered regional camera beat with no collage card.
+  - **Travel Leg:** `easeInOutCubic` progression along smoothly curved legs (`getVisualLegPath` — quadratic Bezier bows for geodesic legs with opposing arcs for round-trip return legs, and Chaikin spline smoothing for GPS tracks) with dynamic midpoint zoom-out scaled by `log10(distanceKm)` and oriented `activeTransport` heading.
   - **Outro:** Pulls out to padded full-trip overview with all routes illuminated and snappy stats count-up (`revealProgress` completes in the first 40% of the outro so exact final totals remain clearly legible).
 
 ---

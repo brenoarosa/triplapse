@@ -68,7 +68,7 @@ Creating a polished travel recap video usually takes hours of manual keyframing 
 
 3. **Lightweight Stop-by-Stop Studio**
    - Live interactive 3D map + Canvas2D preview player with scrubbing, stop tick markers, and optional **Reels/TikTok Safe-Zone guides**.
-   - Left **Itinerary Stops** panel: rename stops/regions, edit dates, pick 1–4 collage photos, switch between 4 collage styles (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**), reorder or add/delete stops, reposition pins directly on the map, assign unplaced photos, and override transport modes between stops.
+   - Left **Itinerary Stops** panel: rename stops/regions, edit dates, pick 0–4 collage photos, switch between 4 collage styles (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**), freely insert photo-free waypoint stops at **Start**, **After #N**, **End**, or **Round-trip** (ideal for Home departure/return flights or layovers), reorder or delete stops, reposition pins directly on the map, assign unplaced photos, and override transport modes between stops.
    - Right **Style & Format** panel: switch aspect ratio (**9:16**, **1:1**, **16:9**), map theme (**Clean Travel**, **Dark Neon**, **Warm Atlas**), target duration (**Auto / 15s / 30s / 60s**), intro/outro text, HUD toggles, and `km`/`mi` units.
 
 4. **Frame-Verified In-Browser MP4 Export (Option 2 Architecture)**
@@ -177,7 +177,7 @@ flowchart LR
 - **State & Local Persistence:** `zustand` (studio & playback state with debounced persistence), `idb` (`IndexedDB`)
 - **Video Encoding:** Browser `WebCodecs` (`VideoEncoder`, `VideoFrame`) + `mp4-muxer` (fast-start H.264 ISO BMFF)
 - **UI & Icons:** `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
-- **Testing & Fixtures:** `vitest` (10 unit & integration tests across 4 mock trips) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector + Android/iOS timeline builder)
+- **Testing & Fixtures:** `vitest` (14 unit & integration tests across 4 mock trips) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector + Android/iOS timeline builder)
 
 ---
 

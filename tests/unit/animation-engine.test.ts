@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { getVisualLegPath } from '@/lib/geo/curve';
+import { searchPlaces } from '@/lib/intelligence/geocoder';
 import { computeOverlayScale } from '@/lib/renderer/collage-layouts';
+import { useStudioStore } from '@/store/studio-store';
 import { DEFAULT_TRIP_SETTINGS, getExportDimensions, type TripProject } from '@/types/trip';
 
 function makeSampleProject(): TripProject {
@@ -180,5 +182,163 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     const spec30 = getExportDimensions('16:9', '1080p', 30);
     const spec60 = getExportDimensions('16:9', '1080p', 60);
     expect(spec60.bitrate).toBeGreaterThan(spec30.bitrate);
+  });
+
+  it('handles photo-free stops cleanly (short beat, centered camera, opposing return arc, deduplicated stats)', () => {
+    const base = makeSampleProject();
+    // Single-destination trip to Valparaíso with São Paulo added at both start and end
+    const valparaisoProject: TripProject = {
+      ...base,
+      stops: [
+        {
+          id: 'stop-sp-out',
+          order: 0,
+          name: 'São Paulo',
+          region: 'Brazil',
+          center: { lat: -23.5505, lng: -46.6333 },
+          startMs: Date.parse('2025-10-09T12:00:00Z'),
+          endMs: Date.parse('2025-10-09T12:00:00Z'),
+          allPhotoIds: [],
+          featuredPhotoIds: [],
+          collageLayout: 'polaroid-stack',
+        },
+        {
+          id: 'stop-valpo',
+          order: 1,
+          name: 'Valparaíso',
+          region: 'Chile',
+          center: { lat: -33.0472, lng: -71.6127 },
+          startMs: Date.parse('2025-10-10T00:00:00Z'),
+          endMs: Date.parse('2025-10-14T00:00:00Z'),
+          allPhotoIds: ['p1'],
+          featuredPhotoIds: ['p1'],
+          collageLayout: 'polaroid-stack',
+        },
+        {
+          id: 'stop-sp-back',
+          order: 2,
+          name: 'São Paulo',
+          region: 'Brazil',
+          center: { lat: -23.5505, lng: -46.6333 },
+          startMs: Date.parse('2025-10-14T18:00:00Z'),
+          endMs: Date.parse('2025-10-14T18:00:00Z'),
+          allPhotoIds: [],
+          featuredPhotoIds: [],
+          collageLayout: 'polaroid-stack',
+        },
+      ],
+      legs: [
+        {
+          id: 'leg-out',
+          fromStopId: 'stop-sp-out',
+          toStopId: 'stop-valpo',
+          transportMode: 'flight',
+          path: [
+            { lat: -23.5505, lng: -46.6333 },
+            { lat: -33.0472, lng: -71.6127 },
+          ],
+          pathSource: 'geodesic-arc',
+          distanceKm: 2630,
+        },
+        {
+          id: 'leg-back',
+          fromStopId: 'stop-valpo',
+          toStopId: 'stop-sp-back',
+          transportMode: 'flight',
+          path: [
+            { lat: -33.0472, lng: -71.6127 },
+            { lat: -23.5505, lng: -46.6333 },
+          ],
+          pathSource: 'geodesic-arc',
+          distanceKm: 2630,
+        },
+      ],
+    };
+
+    const schedule = buildRenderSchedule(valparaisoProject);
+    const stopSegs = schedule.segments.filter((s) => s.type === 'stop');
+    expect(stopSegs).toHaveLength(3);
+
+    // Photo-free departure/return stops get noticeably shorter beats than the photo stop
+    const spOutDur = stopSegs[0].endMs - stopSegs[0].startMs;
+    const valpoDur = stopSegs[1].endMs - stopSegs[1].startMs;
+    const spBackDur = stopSegs[2].endMs - stopSegs[2].startMs;
+    expect(spOutDur).toBeLessThan(valpoDur);
+    expect(spBackDur).toBeLessThan(valpoDur);
+
+    // Photo-free stop dead-centers camera on stop.center with no collage popup
+    const spMidState = computeFrameState(
+      valparaisoProject,
+      schedule,
+      (stopSegs[0].startMs + stopSegs[0].endMs) / 2
+    );
+    expect(spMidState.activeCollage).toBeUndefined();
+    expect(spMidState.camera.center[0]).toBeCloseTo(-46.6333, 4);
+    expect(spMidState.camera.center[1]).toBeCloseTo(-23.5505, 4);
+
+    // Photo stop shifts camera north for collage and emits activeCollage
+    const valpoMidState = computeFrameState(
+      valparaisoProject,
+      schedule,
+      (stopSegs[1].startMs + stopSegs[1].endMs) / 2
+    );
+    expect(valpoMidState.activeCollage?.stopName).toBe('Valparaíso');
+    expect(valpoMidState.camera.center[1]).toBeGreaterThan(-33.0472);
+
+    // Outro deduplicates identical start/end home city in stop count while summing round-trip distance
+    const outroState = computeFrameState(valparaisoProject, schedule, schedule.totalDurationMs);
+    expect(outroState.outroState?.stats.stops).toBe(2);
+    expect(outroState.outroState?.stats.totalKm).toBe(5260);
+
+    // Return flight leg bows opposite to outbound flight leg so the two curves form a clean loop
+    const outCurve = getVisualLegPath(valparaisoProject.legs[0], valparaisoProject.legs);
+    const backCurve = getVisualLegPath(valparaisoProject.legs[1], valparaisoProject.legs);
+    const outMid = outCurve[Math.floor(outCurve.length / 2)];
+    const backMid = backCurve[Math.floor(backCurve.length / 2)];
+    expect(Math.hypot(outMid.lat - backMid.lat, outMid.lng - backMid.lng)).toBeGreaterThan(2);
+  });
+
+  it('adds photo-free stops at start, middle, end, or round-trip while preserving existing GPS legs', async () => {
+    const project = makeSampleProject();
+    useStudioStore.getState().setProject(project);
+
+    // Add São Paulo as round-trip (start & end)
+    useStudioStore.getState().addStop(
+      { name: 'São Paulo', region: 'Brazil', center: { lat: -23.5505, lng: -46.6333 } },
+      'both'
+    );
+
+    let updated = useStudioStore.getState().project!;
+    expect(updated.stops.map((s) => s.name)).toEqual(['São Paulo', 'Tokyo', 'Kyoto', 'São Paulo']);
+    expect(updated.legs).toHaveLength(3);
+    // Outbound and return legs infer flight automatically; unchanged Tokyo -> Kyoto keeps real timeline-gps track
+    expect(updated.legs[0].transportMode).toBe('flight');
+    expect(updated.legs[1].pathSource).toBe('timeline-gps');
+    expect(updated.legs[1].transportMode).toBe('train');
+    expect(updated.legs[2].transportMode).toBe('flight');
+
+    // Insert a photo-free layover right after Tokyo
+    const tokyoStop = updated.stops.find((s) => s.name === 'Tokyo')!;
+    useStudioStore.getState().selectStop(tokyoStop.id);
+    useStudioStore.getState().addStop(
+      { name: 'Hakone', region: 'Japan', center: { lat: 35.2324, lng: 139.1069 } },
+      'after-selected'
+    );
+
+    updated = useStudioStore.getState().project!;
+    expect(updated.stops.map((s) => s.name)).toEqual([
+      'São Paulo',
+      'Tokyo',
+      'Hakone',
+      'Kyoto',
+      'São Paulo',
+    ]);
+    expect(updated.stops[2].featuredPhotoIds).toEqual([]);
+
+    // Offline place lookup resolves accent-free queries ("Sao Paulo", "Valparaiso")
+    const spHits = await searchPlaces('Sao Paulo', { allowNetwork: false });
+    const valpoHits = await searchPlaces('Valparaiso', { allowNetwork: false });
+    expect(spHits[0]?.name).toBe('São Paulo');
+    expect(valpoHits[0]?.name).toBe('Valparaíso');
   });
 });

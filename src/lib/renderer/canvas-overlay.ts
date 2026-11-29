@@ -114,7 +114,7 @@ function drawProjectedRoutesAndPins(
   ctx.lineJoin = 'round';
   ctx.setLineDash([10 * s, 10 * s]);
   for (const leg of project.legs) {
-    const visualPath = getVisualLegPath(leg);
+    const visualPath = getVisualLegPath(leg, project.legs);
     if (traceProjectedPolyline(ctx, map, visualPath, width, height)) {
       ctx.stroke();
     }
@@ -125,7 +125,7 @@ function drawProjectedRoutesAndPins(
   const progressByLeg = new Map(frame.revealedLegs.map((r) => [r.legId, r.progress]));
   for (const leg of project.legs) {
     const progress = progressByLeg.get(leg.id) ?? 0;
-    const visualPath = getVisualLegPath(leg);
+    const visualPath = getVisualLegPath(leg, project.legs);
     if (progress <= 0.001 || visualPath.length < 2) continue;
     const sliced = slicePolyline(visualPath, progress);
     if (sliced.length < 2) continue;
@@ -153,15 +153,24 @@ function drawProjectedRoutesAndPins(
     ctx.restore();
   }
 
-  // 3. Stop pins (visited vs upcoming, active stop pulsing halo)
+  // 3. Stop pins (draw unvisited -> visited -> active last so shared round-trip pins never mask active halo)
   const pulse = 0.5 + 0.5 * Math.sin((frame.timeMs / 450) * Math.PI);
-  for (let i = 0; i < project.stops.length; i++) {
+  const pinOrder = project.stops
+    .map((_, i) => ({
+      i,
+      visited: i <= frame.activeStopIndex || frame.segmentType === 'outro',
+      isActive: i === frame.activeStopIndex && frame.segmentType === 'stop',
+    }))
+    .sort((a, b) => {
+      const rankA = a.isActive ? 2 : a.visited ? 1 : 0;
+      const rankB = b.isActive ? 2 : b.visited ? 1 : 0;
+      return rankA - rankB || a.i - b.i;
+    });
+
+  for (const { i, visited, isActive } of pinOrder) {
     const stop = project.stops[i];
     const pt = map.project([stop.center.lng, stop.center.lat]);
     if (pt.x < -80 || pt.x > width + 80 || pt.y < -80 || pt.y > height + 80) continue;
-
-    const visited = i <= frame.activeStopIndex || frame.segmentType === 'outro';
-    const isActive = i === frame.activeStopIndex && frame.segmentType === 'stop';
 
     ctx.save();
     if (isActive) {
@@ -560,14 +569,28 @@ export function drawFrameOverlay(
     drawProjectedRoutesAndPins(ctx, width, height, project, frame, map, palette);
   }
 
-  // 2. Projected Stop Labels on the map (for visited stops)
+  // 2. Projected Stop Labels on the map (for visited stops; deduplicate overlapping round-trip pins)
   if (map) {
     ctx.save();
+    const drawnLabels: Array<{ x: number; y: number }> = [];
+    // Draw active stop label first so it always wins if start & return share the same city
+    const indices: number[] = [];
     for (let i = 0; i < project.stops.length; i++) {
-      const stop = project.stops[i];
       if (i > frame.activeStopIndex && frame.segmentType !== 'outro') continue;
+      if (i === frame.activeStopIndex) indices.unshift(i);
+      else indices.push(i);
+    }
+
+    for (const i of indices) {
+      const stop = project.stops[i];
       const pt = map.project([stop.center.lng, stop.center.lat]);
       if (pt.x < -60 || pt.x > width + 60 || pt.y < -40 || pt.y > height + 40) continue;
+
+      // Skip if another label was already drawn right on top of this screen point (e.g., same start & return city)
+      if (drawnLabels.some((d) => Math.hypot(d.x - pt.x, d.y - pt.y) < 36 * s)) {
+        continue;
+      }
+      drawnLabels.push({ x: pt.x, y: pt.y });
 
       const isCurrent = i === frame.activeStopIndex && frame.segmentType === 'stop';
       ctx.font = `${isCurrent ? 700 : 600} ${Math.round((isCurrent ? 23 : 19) * s)}px "Space Grotesk", system-ui, sans-serif`;

@@ -26,6 +26,12 @@ const WELL_KNOWN_PLACES: Array<{ name: string; region: string; lat: number; lng:
   { name: 'Bariloche', region: 'Argentina', lat: -41.1335, lng: -71.3103, radiusKm: 30 },
   { name: 'El Chaltén', region: 'Argentina', lat: -49.3315, lng: -72.8863, radiusKm: 30 },
   { name: 'Ushuaia', region: 'Argentina', lat: -54.8019, lng: -68.3030, radiusKm: 35 },
+  // Chile & South America hubs
+  { name: 'Valparaíso', region: 'Chile', lat: -33.0472, lng: -71.6127, radiusKm: 20 },
+  { name: 'Santiago', region: 'Chile', lat: -33.4489, lng: -70.6693, radiusKm: 30 },
+  { name: 'Montevideo', region: 'Uruguay', lat: -34.9011, lng: -56.1645, radiusKm: 25 },
+  { name: 'Lima', region: 'Peru', lat: -12.0464, lng: -77.0428, radiusKm: 30 },
+  { name: 'Cusco', region: 'Peru', lat: -13.5319, lng: -71.9675, radiusKm: 20 },
   // Rio de Janeiro landmarks (tight radius for intra-city trips) + city fallback
   { name: 'Ipanema', region: 'Rio de Janeiro', lat: -22.9847, lng: -43.1986, radiusKm: 2.2 },
   { name: 'Christ the Redeemer', region: 'Rio de Janeiro', lat: -22.9519, lng: -43.2105, radiusKm: 2.2 },
@@ -113,6 +119,14 @@ export async function reverseGeocode(
   return null;
 }
 
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
 /**
  * Forward geocode a place search query into candidate places (for Quick Stop & Date Builder).
  */
@@ -120,7 +134,7 @@ export async function searchPlaces(
   query: string,
   options?: { allowNetwork?: boolean; limit?: number }
 ): Promise<GeocodedPlace[]> {
-  const normalized = query.trim().toLowerCase();
+  const normalized = normalizeSearchText(query);
   if (normalized.length < 2) return [];
 
   const cached = memoryForwardCache.get(normalized);
@@ -170,8 +184,8 @@ export async function searchPlaces(
 
   const offlineMatches: GeocodedPlace[] = WELL_KNOWN_PLACES.filter(
     (p) =>
-      p.name.toLowerCase().includes(normalized) ||
-      p.region.toLowerCase().includes(normalized)
+      normalizeSearchText(p.name).includes(normalized) ||
+      normalizeSearchText(p.region).includes(normalized)
   )
     .slice(0, limit)
     .map((p) => ({

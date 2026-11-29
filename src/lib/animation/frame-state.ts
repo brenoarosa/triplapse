@@ -6,6 +6,12 @@ import { clamp01, easeInOutCubic, easeOutCubic, lerp } from './easing';
 
 function computeStopZoom(stop: TripStop, overallDiagKm: number): number {
   if (typeof stop.customZoom === 'number') return stop.customZoom;
+  // Slightly wider regional framing for photo-free departure/layover/return stops
+  if (stop.featuredPhotoIds.length === 0) {
+    if (overallDiagKm > 1500) return 7.8;
+    if (overallDiagKm > 200) return 9.2;
+    return 11.5;
+  }
   if (overallDiagKm > 1500) return 9.6;
   if (overallDiagKm > 200) return 10.8;
   if (overallDiagKm > 30) return 12.0;
@@ -13,13 +19,16 @@ function computeStopZoom(stop: TripStop, overallDiagKm: number): number {
 }
 
 /**
- * Shift camera center slightly north so the stop pin rests comfortably in the lower-third
- * of a 9:16 vertical frame while the photo-collage popup floats above it unobstructed.
+ * Shift camera center slightly north ONLY when a stop displays a photo collage, so the
+ * stop pin rests cleanly below the collage while photo-free Home/Origin stops stay centered.
  */
-function offsetCenterForCollage(center: GeoPoint, zoom: number, aspectRatio: AspectRatio): [number, number] {
+function frameStopCenter(stop: TripStop, zoom: number, aspectRatio: AspectRatio): [number, number] {
+  if (stop.featuredPhotoIds.length === 0) {
+    return [stop.center.lng, stop.center.lat];
+  }
   const latSpanDeg = 180 / Math.pow(2, zoom);
   const northShift = aspectRatio === '9:16' ? latSpanDeg * 0.22 : latSpanDeg * 0.12;
-  return [center.lng, Math.min(82, center.lat + northShift)];
+  return [stop.center.lng, Math.min(82, stop.center.lat + northShift)];
 }
 
 function computeOverviewCamera(
@@ -63,7 +72,9 @@ function formatStopDateRange(startMs: number, endMs: number): string {
 
 function computeTripStats(project: TripProject) {
   const totalKm = Math.round(project.legs.reduce((sum, l) => sum + l.distanceKm, 0));
-  const stops = project.stops.length;
+  // Count unique stops cleanly if user added the same Home city at both start and end
+  const uniqueNames = new Set(project.stops.map((s) => `${s.name.trim().toLowerCase()}@${s.center.lat.toFixed(1)},${s.center.lng.toFixed(1)}`));
+  const stops = uniqueNames.size || project.stops.length;
   const photos = project.photos.length;
   let days = 1;
   if (project.stops.length > 0) {
@@ -122,11 +133,7 @@ export function computeFrameState(
   // 1. INTRO SEGMENT
   if (activeSeg.type === 'intro') {
     const eased = easeInOutCubic(localT);
-    const targetCenter = offsetCenterForCollage(
-      firstStop.center,
-      firstZoom,
-      project.settings.aspectRatio
-    );
+    const targetCenter = frameStopCenter(firstStop, firstZoom, project.settings.aspectRatio);
     // Fade intro title card cleanly out during the last 30% of intro
     const introOpacity = localT < 0.65 ? 1 : 1 - easeOutCubic((localT - 0.65) / 0.35);
 
@@ -156,11 +163,7 @@ export function computeFrameState(
     const stopIdx = activeSeg.stopIndex;
     const stop = project.stops[stopIdx];
     const stopZoom = computeStopZoom(stop, overallDiagKm);
-    const framedCenter = offsetCenterForCollage(
-      stop.center,
-      stopZoom,
-      project.settings.aspectRatio
-    );
+    const framedCenter = frameStopCenter(stop, stopZoom, project.settings.aspectRatio);
 
     const enterFrac = Math.min(0.22, 420 / segDuration);
     const exitFrac = Math.min(0.18, 320 / segDuration);
@@ -222,19 +225,19 @@ export function computeFrameState(
     const toStop = project.stops[legIdx + 1];
 
     const eased = easeInOutCubic(localT);
-    const visualPath = getVisualLegPath(leg);
+    const visualPath = getVisualLegPath(leg, project.legs);
     const sampled = samplePolyline(visualPath, eased);
     const fromZoom = computeStopZoom(fromStop, overallDiagKm);
     const toZoom = computeStopZoom(toStop, overallDiagKm);
 
-    // Dynamic zoom-out arc at midpoint p=0.5 scaled by leg distance
-    const pullBackLevels = Math.max(0.8, Math.min(4.8, Math.log10(Math.max(10, leg.distanceKm)) * 1.15));
+    // Dynamic zoom-out arc at midpoint p=0.5 scaled by leg distance (sweeps out smoothly on long flights)
+    const pullBackLevels = Math.max(0.8, Math.min(5.8, Math.log10(Math.max(10, leg.distanceKm)) * 1.35));
     const arcLift = Math.sin(eased * Math.PI);
-    const zoom = Math.max(2.4, lerp(fromZoom, toZoom, eased) - arcLift * pullBackLevels);
+    const zoom = Math.max(2.0, lerp(fromZoom, toZoom, eased) - arcLift * pullBackLevels);
 
     // Smoothly transition camera offset from framed start -> centered on route -> framed destination
-    const startCam = offsetCenterForCollage(fromStop.center, fromZoom, project.settings.aspectRatio);
-    const endCam = offsetCenterForCollage(toStop.center, toZoom, project.settings.aspectRatio);
+    const startCam = frameStopCenter(fromStop, fromZoom, project.settings.aspectRatio);
+    const endCam = frameStopCenter(toStop, toZoom, project.settings.aspectRatio);
     const routeLng = sampled.point.lng;
     const routeLat = sampled.point.lat;
 
@@ -277,7 +280,7 @@ export function computeFrameState(
   // 4. OUTRO OVERVIEW & STATS SEGMENT
   const lastStop = project.stops[project.stops.length - 1];
   const lastZoom = computeStopZoom(lastStop, overallDiagKm);
-  const lastCenter = offsetCenterForCollage(lastStop.center, lastZoom, project.settings.aspectRatio);
+  const lastCenter = frameStopCenter(lastStop, lastZoom, project.settings.aspectRatio);
   const eased = easeInOutCubic(Math.min(1, localT / 0.55));
   const statsOpacity = localT < 0.12 ? 0 : easeOutCubic((localT - 0.12) / 0.25);
   const revealProgress = easeOutCubic(clamp01((localT - 0.12) / 0.28));

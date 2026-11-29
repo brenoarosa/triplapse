@@ -1,7 +1,35 @@
 import { haversineKm, lerpGeo } from '@/lib/geo/math';
 import type { GeoPoint, RouteLeg } from '@/types/trip';
 
-const visualPathCache = new WeakMap<RouteLeg, GeoPoint[]>();
+const visualPathCache = new WeakMap<RouteLeg, { normal?: GeoPoint[]; flipped?: GeoPoint[] }>();
+
+/**
+ * Detect if an earlier leg in the itinerary already runs in the opposite direction between
+ * roughly the same two coordinates (e.g., São Paulo -> Valparaíso followed by Valparaíso -> São Paulo).
+ * When true, we flip the curve bow to the opposite side so outbound and return arcs form a clean loop.
+ */
+function hasEarlierReverseLeg(leg: RouteLeg, siblingLegs?: RouteLeg[]): boolean {
+  if (!siblingLegs || siblingLegs.length < 2 || leg.path.length < 2) return false;
+  const myIndex = siblingLegs.findIndex((l) => l.id === leg.id);
+  if (myIndex <= 0) return false;
+
+  const start = leg.path[0];
+  const end = leg.path[leg.path.length - 1];
+  const legDistKm = haversineKm(start, end);
+  if (legDistKm < 1) return false;
+  const tolKm = Math.max(25, legDistKm * 0.08);
+
+  for (let i = 0; i < myIndex; i++) {
+    const prev = siblingLegs[i];
+    if (prev.path.length < 2) continue;
+    const prevStart = prev.path[0];
+    const prevEnd = prev.path[prev.path.length - 1];
+    if (haversineKm(start, prevEnd) <= tolKm && haversineKm(end, prevStart) <= tolKm) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Compute max perpendicular deviation of a path from its straight chord (as a fraction of chord length).
@@ -54,13 +82,15 @@ function smoothPolylineChaikin(points: GeoPoint[], iterations = 2): GeoPoint[] {
  * Shared identically by FrameState (camera + transport heading) and Canvas2D route rendering
  * so the moving icon always rides dead-center on the curved trail.
  */
-export function getVisualLegPath(leg: RouteLeg): GeoPoint[] {
-  const cached = visualPathCache.get(leg);
+export function getVisualLegPath(leg: RouteLeg, siblingLegs?: RouteLeg[]): GeoPoint[] {
+  const flipBow = hasEarlierReverseLeg(leg, siblingLegs);
+  const entry = visualPathCache.get(leg);
+  const cached = flipBow ? entry?.flipped : entry?.normal;
   if (cached) return cached;
 
   const raw = leg.path;
   if (raw.length < 2) {
-    visualPathCache.set(leg, raw);
+    visualPathCache.set(leg, { ...entry, [flipBow ? 'flipped' : 'normal']: raw });
     return raw;
   }
 
@@ -68,7 +98,7 @@ export function getVisualLegPath(leg: RouteLeg): GeoPoint[] {
   const end = raw[raw.length - 1];
   const distKm = haversineKm(start, end);
   if (distKm < 0.05) {
-    visualPathCache.set(leg, raw);
+    visualPathCache.set(leg, { ...entry, [flipBow ? 'flipped' : 'normal']: raw });
     return raw;
   }
 
@@ -92,10 +122,14 @@ export function getVisualLegPath(leg: RouteLeg): GeoPoint[] {
           : 0.095;
 
     // Perpendicular normal pointing consistently "upward / northward" on mostly east-west legs,
-    // or gently eastward/outward on mostly north-south legs for visual elegance
+    // or gently eastward/outward on mostly north-south legs; flipped for reverse return arcs
     let nx = -dy / chord;
     let ny = dx / chord;
     if (ny < -0.15 || (Math.abs(ny) <= 0.15 && nx < 0)) {
+      nx = -nx;
+      ny = -ny;
+    }
+    if (flipBow) {
       nx = -nx;
       ny = -ny;
     }
@@ -119,6 +153,6 @@ export function getVisualLegPath(leg: RouteLeg): GeoPoint[] {
     result = smoothPolylineChaikin(raw, 2);
   }
 
-  visualPathCache.set(leg, result);
+  visualPathCache.set(leg, { ...entry, [flipBow ? 'flipped' : 'normal']: result });
   return result;
 }

@@ -33,13 +33,15 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
   for (let i = 0; i < stops.length; i++) {
     const stop = stops[i];
     const hasPhotos = stop.featuredPhotoIds.length > 0;
-    const baseStopMs = stop.holdDurationMs ?? (hasPhotos ? 3200 : 1800);
+    // Photo-free stops (home departure, return, or layover) get a crisp 1.15s camera beat
+    const baseStopMs = stop.holdDurationMs ?? (hasPhotos ? 3200 : 1150);
+    const minStopMs = hasPhotos ? 1500 : 650;
     drafts.push({
       type: 'stop',
       stopIndex: i,
       stopId: stop.id,
       baseMs: baseStopMs,
-      minMs: hasPhotos ? 1500 : 1000,
+      minMs: minStopMs,
     });
 
     if (i < legs.length) {
