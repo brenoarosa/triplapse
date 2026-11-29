@@ -5,8 +5,11 @@ import { Crosshair } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
-import { ensureTripMapLayers, syncMapWithFrameState } from '@/lib/map/layers';
 import { loadThemedMapStyle } from '@/lib/map/styles';
+import {
+  ensureTileCacheProtocol,
+  transformOpenFreeMapRequest,
+} from '@/lib/map/tile-cache';
 import { drawFrameOverlay } from '@/lib/renderer/canvas-overlay';
 import type { LoadedBitmapMap } from '@/lib/renderer/collage-layouts';
 import { useStudioStore } from '@/store/studio-store';
@@ -77,11 +80,12 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     return () => ro.disconnect();
   }, [project?.settings.aspectRatio]);
 
-  // Initialize MapLibre GL map once
+  // Initialize MapLibre GL map once (wired into shared `ttcache://` tile cache)
   useEffect(() => {
     if (!mapContainerRef.current || !project || !schedule || mapRef.current) return;
 
     let cancelled = false;
+    ensureTileCacheProtocol();
     const theme = project.settings.mapTheme;
     const initialFrame = computeFrameState(project, schedule, currentTimeMs);
 
@@ -100,14 +104,16 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         attributionControl: false,
         canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
         fadeDuration: 0,
+        maxTileCacheSize: 400,
+        maxTileCacheZoomLevels: 12,
+        cancelPendingTileRequestsWhileZooming: false,
+        transformRequest: transformOpenFreeMapRequest,
       });
 
       map.on('load', () => {
         if (cancelled) return;
         mapReadyRef.current = true;
         setMapLoading(false);
-        ensureTripMapLayers(map, project);
-        syncMapWithFrameState(map, project, initialFrame);
       });
 
       mapRef.current = map;
@@ -138,9 +144,6 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
       map.once('style.load', () => {
         if (cancelled) return;
         setMapLoading(false);
-        const frame = computeFrameState(project, schedule, useStudioStore.getState().currentTimeMs);
-        ensureTripMapLayers(map, project);
-        syncMapWithFrameState(map, project, frame);
       });
       map.setStyle(style);
     });
@@ -177,7 +180,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     };
   }, [isPinPickingMode, selectedStopId, updateStopLocation]);
 
-  // Render helper: sync MapLibre camera/layers + draw Canvas2D overlay
+  // Render helper: sync MapLibre camera + draw projected Canvas2D routes, pins, collages & HUD
   const drawAtTime = (timeMs: number) => {
     if (!project || !schedule) return;
     const frame = computeFrameState(project, schedule, timeMs);
@@ -190,7 +193,6 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         pitch: frame.camera.pitch,
         bearing: frame.camera.bearing,
       });
-      syncMapWithFrameState(map, project, frame);
     }
 
     const canvas = overlayCanvasRef.current;
@@ -221,7 +223,6 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
   // Sync static / scrubbed frame whenever state changes
   useEffect(() => {
     drawAtTime(currentTimeMs);
-    // Also re-draw once map finishes initial tile/style paint
     const map = mapRef.current;
     if (!map) return;
     const onRender = () => drawAtTime(useStudioStore.getState().currentTimeMs);
@@ -266,7 +267,6 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
       ref={stageRef}
       className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#060910]"
     >
-      {/* Subtle radial stage glow */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.08),transparent_65%)]" />
 
       <div
@@ -277,24 +277,18 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
             : 'border-slate-700/80'
         }`}
       >
-        {/* WebGL MapLibre Layer */}
         <div ref={mapContainerRef} className="h-full w-full" />
 
-        {/* Synchronized Canvas2D Collage & HUD Layer */}
         <canvas
           ref={overlayCanvasRef}
           style={{ width: stageSize.width, height: stageSize.height }}
           className="pointer-events-none absolute inset-0"
         />
 
-        {/* Optional Reels / TikTok Safe-Zone Guides */}
         {showSafeZones && project.settings.aspectRatio === '9:16' && (
           <div className="pointer-events-none absolute inset-0 z-20">
-            {/* Top status safe margin */}
             <div className="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-amber-400/60 bg-amber-500/10" />
-            {/* Right-side Like/Comment/Share button zone */}
             <div className="absolute bottom-[16%] right-0 top-[46%] w-[15%] border-l border-dashed border-amber-400/60 bg-amber-500/10" />
-            {/* Bottom caption & audio bar zone */}
             <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-amber-400/60 bg-amber-500/10">
               <span className="absolute bottom-2 right-2 rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
                 Reels / TikTok UI Zone
@@ -303,7 +297,6 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
           </div>
         )}
 
-        {/* Pin-repositioning helper banner */}
         {isPinPickingMode && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg">
             <Crosshair className="h-3.5 w-3.5" />

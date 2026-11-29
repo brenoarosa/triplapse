@@ -71,14 +71,33 @@ export interface ExportConfig {
   aspectRatio: AspectRatio;
 }
 
+export interface ExportDiagnostics {
+  totalFrames: number;
+  verifiedFrames: number;
+  tilesCached: number;
+  cacheHits: number;
+  networkFetches: number;
+  blankFramesRetried: number;
+  unverifiedFrames: number;
+  elapsedMs: number;
+}
+
 export interface ExportProgress {
-  phase: 'preparing' | 'rendering' | 'muxing' | 'done' | 'cancelled' | 'error';
+  phase: 'preparing' | 'caching' | 'rendering' | 'muxing' | 'done' | 'cancelled' | 'error';
   currentFrame: number;
   totalFrames: number;
   percent: number;
   elapsedMs: number;
   etaMs: number | null;
   message?: string;
+  tilesCached?: number;
+  cacheHits?: number;
+  blankFramesRetried?: number;
+}
+
+export interface ExportVideoResult {
+  blob: Blob;
+  diagnostics: ExportDiagnostics;
 }
 
 export interface WebCodecsCapability {

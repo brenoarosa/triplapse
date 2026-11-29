@@ -1,7 +1,8 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
+import { haversineKm, lerpGeo, slicePolyline } from '@/lib/geo/math';
 import { MAP_THEMES, type MapThemePalette } from '@/lib/map/styles';
 import type { FrameState } from '@/types/render';
-import type { TransportMode, TripProject } from '@/types/trip';
+import type { GeoPoint, TransportMode, TripProject } from '@/types/trip';
 import {
   drawActiveCollage,
   drawRoundedRectPath,
@@ -17,6 +18,170 @@ function formatHudDate(ms: number): string {
   })
     .format(new Date(ms))
     .toUpperCase();
+}
+
+/**
+ * Densify any sparse geographic path so perspective projection over a tilted 3D camera
+ * stays silky-smooth without straight-line chord artifacts.
+ */
+function densifyGeoPath(path: GeoPoint[], maxSegmentKm = 35): GeoPoint[] {
+  if (path.length < 2) return path;
+  const out: GeoPoint[] = [path[0]];
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    const dist = haversineKm(a, b);
+    if (dist > maxSegmentKm) {
+      const steps = Math.min(24, Math.ceil(dist / maxSegmentKm));
+      for (let k = 1; k < steps; k++) {
+        out.push(lerpGeo(a, b, k / steps));
+      }
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+/**
+ * Project a geographic polyline through MapLibre's active 3D perspective camera into Canvas2D.
+ * Guards against extreme behind-horizon coordinates on high pitch angles.
+ */
+function traceProjectedPolyline(
+  ctx: CanvasRenderingContext2D,
+  map: MapLibreMap,
+  path: GeoPoint[],
+  width: number,
+  height: number
+): boolean {
+  if (path.length < 2) return false;
+  const dense = densifyGeoPath(path);
+  const maxBound = Math.max(width, height) * 4;
+
+  ctx.beginPath();
+  let penDown = false;
+  let drewAny = false;
+
+  for (let i = 0; i < dense.length; i++) {
+    const p = dense[i];
+    const pt = map.project([p.lng, p.lat]);
+    const valid =
+      Number.isFinite(pt.x) &&
+      Number.isFinite(pt.y) &&
+      Math.abs(pt.x) < maxBound &&
+      Math.abs(pt.y) < maxBound;
+
+    if (!valid) {
+      penDown = false;
+      continue;
+    }
+
+    if (!penDown) {
+      ctx.moveTo(pt.x, pt.y);
+      penDown = true;
+    } else {
+      ctx.lineTo(pt.x, pt.y);
+      drewAny = true;
+    }
+  }
+
+  return drewAny;
+}
+
+/**
+ * Draw upcoming dashed itinerary legs, glowing revealed route lines, and stop pins
+ * directly on Canvas2D using MapLibre's live 3D projection.
+ * Eliminates all per-frame GeoJSON worker updates so MapLibre's `areTilesLoaded()`
+ * strictly tracks basemap vector tiles with zero stalls.
+ */
+function drawProjectedRoutesAndPins(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  project: TripProject,
+  frame: FrameState,
+  map: MapLibreMap,
+  palette: MapThemePalette
+): void {
+  const s = width / 1080;
+
+  // 1. Upcoming dashed route lines
+  ctx.save();
+  ctx.strokeStyle = palette.routeUpcoming;
+  ctx.lineWidth = Math.max(2, 4 * s);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([10 * s, 10 * s]);
+  for (const leg of project.legs) {
+    if (traceProjectedPolyline(ctx, map, leg.path, width, height)) {
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
+  // 2. Revealed / completed animated route lines (glow + solid core)
+  const progressByLeg = new Map(frame.revealedLegs.map((r) => [r.legId, r.progress]));
+  for (const leg of project.legs) {
+    const progress = progressByLeg.get(leg.id) ?? 0;
+    if (progress <= 0.001 || leg.path.length < 2) continue;
+    const sliced = slicePolyline(leg.path, progress);
+    if (sliced.length < 2) continue;
+
+    // Outer soft glow
+    ctx.save();
+    ctx.strokeStyle = palette.routeGlow;
+    ctx.lineWidth = Math.max(6, 15 * s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (traceProjectedPolyline(ctx, map, sliced, width, height)) {
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Crisp solid route trail
+    ctx.save();
+    ctx.strokeStyle = palette.routePrimary;
+    ctx.lineWidth = Math.max(2.5, 5.5 * s);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (traceProjectedPolyline(ctx, map, sliced, width, height)) {
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 3. Stop pins (visited vs upcoming, active stop pulsing halo)
+  const pulse = 0.5 + 0.5 * Math.sin((frame.timeMs / 450) * Math.PI);
+  for (let i = 0; i < project.stops.length; i++) {
+    const stop = project.stops[i];
+    const pt = map.project([stop.center.lng, stop.center.lat]);
+    if (pt.x < -80 || pt.x > width + 80 || pt.y < -80 || pt.y > height + 80) continue;
+
+    const visited = i <= frame.activeStopIndex || frame.segmentType === 'outro';
+    const isActive = i === frame.activeStopIndex && frame.segmentType === 'stop';
+
+    ctx.save();
+    if (isActive) {
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, (18 + pulse * 6) * s, 0, Math.PI * 2);
+      ctx.fillStyle = palette.routeGlow;
+      ctx.globalAlpha = 0.55 - pulse * 0.2;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, (isActive ? 10 : 7.5) * s, 0, Math.PI * 2);
+    ctx.fillStyle = visited ? palette.pinFill : palette.pinStroke;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    ctx.shadowBlur = 8 * s;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    ctx.strokeStyle = palette.pinStroke;
+    ctx.lineWidth = 3.5 * s;
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /**
@@ -38,7 +203,6 @@ function drawTransportGlyph(
   const r = radius * 0.56;
 
   if (mode === 'flight') {
-    // Classic clean jet silhouette pointing UP (-Y) so rotating by bearing aligns nose with route!
     ctx.beginPath();
     ctx.moveTo(0, -r * 1.15);
     ctx.lineTo(r * 0.22, -r * 0.25);
@@ -59,7 +223,6 @@ function drawTransportGlyph(
     ctx.closePath();
     ctx.fill();
   } else if (mode === 'train') {
-    // Sleek front-view Shinkansen / train glyph
     drawRoundedRectPath(ctx, -r * 0.65, -r * 0.85, r * 1.3, r * 1.4, r * 0.32);
     ctx.stroke();
     ctx.beginPath();
@@ -100,7 +263,6 @@ function drawTransportGlyph(
     drawRoundedRectPath(ctx, -r * 0.45, -r * 0.55, r * 0.9, r * 0.7, r * 0.12);
     ctx.stroke();
   } else {
-    // Walk: crisp pin/footstep dot + chevron
     ctx.beginPath();
     ctx.arc(0, -r * 0.58, r * 0.24, 0, Math.PI * 2);
     ctx.fill();
@@ -150,7 +312,6 @@ function drawTimelineHud(
   const activeStop = project.stops[Math.max(0, frame.activeStopIndex)];
   const padX = 28 * s;
 
-  // Top row: Active stop label on left + Date chip on right
   ctx.fillStyle = palette.hudText;
   ctx.font = `700 ${Math.round(26 * s)}px "Space Grotesk", system-ui, sans-serif`;
   ctx.textAlign = 'left';
@@ -167,7 +328,6 @@ function drawTimelineHud(
   ctx.textAlign = 'right';
   ctx.fillText(formatHudDate(frame.currentDateMs), hudX + hudW - padX, hudY + 34 * s);
 
-  // Bottom row: Itinerary timeline progress bar with stop tick dots
   const barX = hudX + padX;
   const barY = hudY + 68 * s;
   const barW = hudW - padX * 2;
@@ -182,7 +342,6 @@ function drawTimelineHud(
   ctx.fillStyle = palette.accent;
   ctx.fill();
 
-  // Stop marker dots along the timeline bar
   const count = project.stops.length;
   for (let i = 0; i < count; i++) {
     const frac = count === 1 ? 0.5 : i / (count - 1);
@@ -214,7 +373,6 @@ function drawIntroCard(
   ctx.save();
   ctx.globalAlpha = opacity;
 
-  // Soft vignette behind title for readability over any map tile
   const grad = ctx.createRadialGradient(
     width / 2,
     height / 2,
@@ -228,7 +386,6 @@ function drawIntroCard(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle eyebrow pill
   const pillText = `${project.stops.length} STOPS  •  ${project.photos.length} MEMORIES`;
   ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
   const pillW = ctx.measureText(pillText).width + 48 * s;
@@ -242,14 +399,12 @@ function drawIntroCard(
   ctx.textBaseline = 'middle';
   ctx.fillText(pillText, width / 2, height * 0.42 - pillH / 2 - 22 * s);
 
-  // Main Title
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = 24 * s;
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${Math.round(74 * s)}px "Space Grotesk", system-ui, sans-serif`;
   ctx.fillText(project.title, width / 2, height * 0.46, width * 0.86);
 
-  // Subtitle / Date range
   if (project.subtitle) {
     ctx.font = `600 ${Math.round(30 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
     ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
@@ -275,7 +430,7 @@ function drawOutroStatsCard(
   const cardW = isVertical ? width * 0.84 : Math.min(width * 0.56, 720 * s);
   const cardH = 260 * s;
   const cardX = (width - cardW) / 2;
-  const cardY = isVertical ? height * 0.62 : height * 0.62;
+  const cardY = height * 0.62;
 
   ctx.save();
   ctx.globalAlpha = outro.opacity;
@@ -291,7 +446,6 @@ function drawOutroStatsCard(
   ctx.lineWidth = 2 * s;
   ctx.stroke();
 
-  // Header
   ctx.fillStyle = palette.hudText;
   ctx.font = `800 ${Math.round(34 * s)}px "Space Grotesk", system-ui, sans-serif`;
   ctx.textAlign = 'center';
@@ -304,7 +458,6 @@ function drawOutroStatsCard(
     ctx.fillText(project.subtitle, width / 2, cardY + 90 * s, cardW - 48 * s);
   }
 
-  // 4-column animated stats strip
   const distVal =
     project.settings.distanceUnit === 'mi'
       ? Math.round(outro.stats.totalKm * 0.621371)
@@ -365,9 +518,9 @@ function drawAttribution(
 }
 
 /**
- * Draw the complete synchronized Canvas2D overlay (Timeline HUD, projected Transport Badge,
- * Stop Photo Collage, Intro/Outro cards, and OpenStreetMap attribution).
- * Used identically for both live preview AND WebCodecs MP4 export.
+ * Draw the complete synchronized Canvas2D overlay (projected 3D routes, stop pins & labels,
+ * transport badge, Stop Photo Collage, Timeline HUD, Intro/Outro cards, and attribution).
+ * Used identically for both live preview AND deterministic WebCodecs MP4 export.
  */
 export function drawFrameOverlay(
   ctx: CanvasRenderingContext2D,
@@ -386,7 +539,12 @@ export function drawFrameOverlay(
   const palette = MAP_THEMES[project.settings.mapTheme];
   const s = width / 1080;
 
-  // 1. Projected Stop Labels on the map (for visited stops)
+  // 1. Projected 3D route polylines & stop pins (pure Canvas2D — zero MapLibre GeoJSON stalls)
+  if (map) {
+    drawProjectedRoutesAndPins(ctx, width, height, project, frame, map, palette);
+  }
+
+  // 2. Projected Stop Labels on the map (for visited stops)
   if (map) {
     ctx.save();
     for (let i = 0; i < project.stops.length; i++) {
@@ -402,7 +560,7 @@ export function drawFrameOverlay(
       const pillW = tw + 24 * s;
       const pillH = 34 * s;
       const px = pt.x - pillW / 2;
-      const py = pt.y + 16 * s;
+      const py = pt.y + 18 * s;
 
       drawRoundedRectPath(ctx, px, py, pillW, pillH, 17 * s);
       ctx.fillStyle = isCurrent ? palette.accent : palette.hudBg;
@@ -419,14 +577,13 @@ export function drawFrameOverlay(
     ctx.restore();
   }
 
-  // 2. Active Transport Badge projected cleanly onto route tip
+  // 3. Active Transport Badge projected cleanly onto route tip
   if (frame.activeTransport && map) {
     const pt = map.project(frame.activeTransport.position);
     const radius = 26 * s;
     ctx.save();
     ctx.translate(pt.x, pt.y);
 
-    // Outer glowing badge
     ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
     ctx.shadowBlur = 16 * s;
     ctx.beginPath();
@@ -439,7 +596,6 @@ export function drawFrameOverlay(
     ctx.lineWidth = 3.5 * s;
     ctx.stroke();
 
-    // Rotate plane nose along heading relative to camera bearing; keep land icons upright
     if (frame.activeTransport.mode === 'flight') {
       const relativeHeading = frame.activeTransport.bearingDeg - frame.camera.bearing;
       ctx.rotate((relativeHeading * Math.PI) / 180);
@@ -449,7 +605,7 @@ export function drawFrameOverlay(
     ctx.restore();
   }
 
-  // 3. Active Stop Collage Popup
+  // 4. Active Stop Collage Popup
   if (frame.activeCollage) {
     const activeStop = project.stops[frame.activeStopIndex];
     const pinPos =
@@ -467,7 +623,7 @@ export function drawFrameOverlay(
     );
   }
 
-  // 4. Top Timeline HUD
+  // 5. Top Timeline HUD
   if (project.settings.showTimelineHud && frame.introOpacity < 0.85) {
     ctx.save();
     ctx.globalAlpha = 1 - frame.introOpacity;
@@ -475,16 +631,16 @@ export function drawFrameOverlay(
     ctx.restore();
   }
 
-  // 5. Intro Title Card
+  // 6. Intro Title Card
   if (project.settings.showIntro && frame.introOpacity > 0.01) {
     drawIntroCard(ctx, width, height, project, frame.introOpacity, palette);
   }
 
-  // 6. Outro Trip Stats Card
+  // 7. Outro Trip Stats Card
   if (project.settings.showOutroStats && frame.outroState) {
     drawOutroStatsCard(ctx, width, height, project, frame, palette);
   }
 
-  // 7. Attribution Watermark
+  // 8. Attribution Watermark
   drawAttribution(ctx, width, height, palette);
 }

@@ -3,9 +3,11 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  Database,
   Download,
   Film,
   Loader2,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +15,11 @@ import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { probeWebCodecsH264 } from '@/lib/renderer/capabilities';
 import { exportTripToMp4 } from '@/lib/renderer/webcodecs-export';
 import { getAssetWorkingBlob } from '@/lib/storage/db';
-import type { ExportProgress, WebCodecsCapability } from '@/types/render';
+import type {
+  ExportDiagnostics,
+  ExportProgress,
+  WebCodecsCapability,
+} from '@/types/render';
 import { getExportDimensions, type TripProject } from '@/types/trip';
 
 interface ExportModalProps {
@@ -32,10 +38,14 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   const [quality, setQuality] = useState<'1080p' | '720p'>('1080p');
   const [capability, setCapability] = useState<WebCodecsCapability | null>(null);
   const [progress, setProgress] = useState<ExportProgress | null>(null);
+  const [diagnostics, setDiagnostics] = useState<ExportDiagnostics | null>(null);
   const [mp4Url, setMp4Url] = useState<string | null>(null);
   const [mp4SizeMb, setMp4SizeMb] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
+  const mapHostRef = useRef<HTMLDivElement | null>(null);
+  const liveMonitorCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const schedule = useMemo(() => buildRenderSchedule(project), [project]);
   const spec = getExportDimensions(project.settings.aspectRatio, quality);
@@ -43,6 +53,14 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
     1,
     Math.round(((spec.bitrate / 8) * (schedule.totalDurationMs / 1000)) / (1024 * 1024))
   );
+
+  // Live Monitor preview box dimensions matching aspect ratio cleanly
+  const monitorDims =
+    project.settings.aspectRatio === '9:16'
+      ? { w: 144, h: 256 }
+      : project.settings.aspectRatio === '1:1'
+        ? { w: 200, h: 200 }
+        : { w: 288, h: 162 };
 
   useEffect(() => {
     if (!open) return;
@@ -66,11 +84,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   const isRunning =
     progress !== null &&
     (progress.phase === 'preparing' ||
+      progress.phase === 'caching' ||
       progress.phase === 'rendering' ||
       progress.phase === 'muxing');
 
   async function handleStartExport() {
     setErrorMsg(null);
+    setDiagnostics(null);
     if (mp4Url) {
       URL.revokeObjectURL(mp4Url);
       setMp4Url(null);
@@ -79,8 +99,22 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
     const controller = new AbortController();
     abortRef.current = controller;
 
+    // Set initial preparing state first so the in-viewport Live Render Monitor mounts cleanly
+    setProgress({
+      phase: 'preparing',
+      currentFrame: 0,
+      totalFrames: Math.ceil((schedule.totalDurationMs / 1000) * 30),
+      percent: 0,
+      elapsedMs: 0,
+      etaMs: null,
+      message: 'Initializing local map tile cache…',
+    });
+
+    // Wait one tick for React to mount mapHostRef inside the viewport
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+
     try {
-      const blob = await exportTripToMp4({
+      const result = await exportTripToMp4({
         project,
         config: {
           quality,
@@ -89,12 +123,15 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
         },
         getPhotoBlob: getAssetWorkingBlob,
         onProgress: setProgress,
+        mapHostEl: mapHostRef.current,
+        previewCanvasEl: liveMonitorCanvasRef.current,
         signal: controller.signal,
       });
 
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(result.blob);
       setMp4Url(url);
-      setMp4SizeMb(Math.round((blob.size / (1024 * 1024)) * 10) / 10);
+      setDiagnostics(result.diagnostics);
+      setMp4SizeMb(Math.round((result.blob.size / (1024 * 1024)) * 10) / 10);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setProgress({
@@ -147,7 +184,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
             <div>
               <h3 className="font-display text-sm font-bold text-white">Export Silent MP4 Video</h3>
               <p className="text-[11px] text-slate-400">
-                100% local WebCodecs H.264 render · ready for Reels, TikTok &amp; Shorts
+                Two-phase local tile cache + strict frame-verified WebCodecs H.264
               </p>
             </div>
           </div>
@@ -203,7 +240,6 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 <span>Est. ~{estMb} MB</span>
               </div>
 
-              {/* Capability warning if unsupported */}
               {capability && !capability.supported && (
                 <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
@@ -211,27 +247,70 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 </div>
               )}
 
-              {/* Live Progress Bar */}
+              {/* In-Viewport Live Render Monitor + Progress Bar */}
               {progress && isRunning && (
-                <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 font-medium text-white">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-400" />
-                      {progress.message}
-                    </span>
-                    <span className="font-mono text-rose-300">{progress.percent}%</span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+                  <div className="flex items-center justify-center">
                     <div
-                      style={{ width: `${progress.percent}%` }}
-                      className="h-full rounded-full bg-gradient-to-r from-rose-500 to-orange-400 transition-all duration-150"
-                    />
+                      style={{ width: monitorDims.w, height: monitorDims.h }}
+                      className="relative overflow-hidden rounded-xl border border-slate-700/90 bg-slate-950 shadow-inner"
+                    >
+                      {/* Live in-viewport WebGL MapLibre host (prevents off-screen browser throttling) */}
+                      <div
+                        ref={mapHostRef}
+                        className="absolute inset-0 overflow-hidden opacity-95"
+                      />
+                      {/* Live composited frame monitor (map + routes + collages + HUD) */}
+                      <canvas
+                        ref={liveMonitorCanvasRef}
+                        width={monitorDims.w * 2}
+                        height={monitorDims.h * 2}
+                        style={{ width: monitorDims.w, height: monitorDims.h }}
+                        className={`absolute inset-0 transition-opacity duration-200 ${
+                          progress.phase === 'rendering' || progress.phase === 'muxing'
+                            ? 'opacity-100'
+                            : 'opacity-0'
+                        }`}
+                      />
+                      <span className="absolute left-2 top-2 rounded-full bg-slate-950/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-rose-300 backdrop-blur">
+                        {progress.phase === 'caching' ? 'Phase 1 · Caching Tiles' : 'Phase 2 · Encoding'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between font-mono text-[11px] text-slate-500">
-                    <span>Elapsed: {formatDurationSec(progress.elapsedMs)}</span>
-                    <span>
-                      {progress.etaMs !== null ? `ETA: ~${formatDurationSec(progress.etaMs)}` : 'Calculating ETA…'}
-                    </span>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="flex items-center gap-2 font-medium text-white">
+                        {progress.phase === 'caching' ? (
+                          <Database className="h-3.5 w-3.5 animate-pulse text-sky-400" />
+                        ) : (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-400" />
+                        )}
+                        {progress.message}
+                      </span>
+                      <span className="font-mono text-rose-300">{progress.percent}%</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        style={{ width: `${progress.percent}%` }}
+                        className={`h-full rounded-full transition-all duration-150 ${
+                          progress.phase === 'caching'
+                            ? 'bg-gradient-to-r from-sky-500 to-cyan-400'
+                            : 'bg-gradient-to-r from-rose-500 to-orange-400'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex justify-between font-mono text-[11px] text-slate-500">
+                      <span>Elapsed: {formatDurationSec(progress.elapsedMs)}</span>
+                      <span>
+                        {progress.tilesCached !== undefined
+                          ? `${progress.tilesCached} tiles cached`
+                          : ''}
+                        {progress.etaMs !== null
+                          ? ` · ETA ~${formatDurationSec(progress.etaMs)}`
+                          : ''}
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -275,34 +354,43 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
               </div>
             </>
           ) : (
-            /* Completed Video Review & Download */
+            /* Completed Video Review & Verification Summary */
             <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
-                <span className="flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                  MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    URL.revokeObjectURL(mp4Url);
-                    setMp4Url(null);
-                    setProgress(null);
-                  }}
-                  className="text-emerald-300 underline hover:text-white"
-                >
-                  Render again
-                </button>
+              <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 font-medium">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      URL.revokeObjectURL(mp4Url);
+                      setMp4Url(null);
+                      setDiagnostics(null);
+                      setProgress(null);
+                    }}
+                    className="text-emerald-300 underline hover:text-white"
+                  >
+                    Render again
+                  </button>
+                </div>
+
+                {diagnostics && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-emerald-300/90">
+                    <span className="inline-flex items-center gap-1">
+                      <ShieldCheck className="h-3 w-3" />
+                      {diagnostics.verifiedFrames}/{diagnostics.totalFrames} frames map-verified
+                    </span>
+                    <span>· {diagnostics.tilesCached} tiles cached</span>
+                    <span>· {diagnostics.unverifiedFrames} blank frames</span>
+                    <span>· {formatDurationSec(diagnostics.elapsedMs)}</span>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-center overflow-hidden rounded-xl border border-slate-800 bg-black">
-                <video
-                  src={mp4Url}
-                  controls
-                  playsInline
-                  loop
-                  className="max-h-80 w-auto"
-                />
+                <video src={mp4Url} controls playsInline loop className="max-h-80 w-auto" />
               </div>
 
               <div className="flex items-center justify-end gap-2">
