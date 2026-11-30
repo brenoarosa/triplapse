@@ -12,22 +12,31 @@ import {
 } from '@/lib/map/tile-cache';
 import type {
   ExportConfig,
+  ExportDiagnostics,
   ExportProgress,
   ExportVideoResult,
   FrameState,
   RenderSchedule,
 } from '@/types/render';
 import { getExportDimensions, type TripProject } from '@/types/trip';
-import { drawFrameOverlay } from './canvas-overlay';
+import type {
+  FrameEncoderInMessage,
+  FrameEncoderOutMessage,
+  WorkerFontDescriptor,
+} from '@/workers/frame-encoder.worker';
+import {
+  drawFrameOverlay,
+  precomputeDenseVisualLegs,
+  projectFrameGeometry,
+  type ProjectedFrameGeometry,
+} from './canvas-overlay';
 import type { LoadedBitmapMap } from './collage-layouts';
 import { probeWebCodecsH264 } from './capabilities';
 
+const MAX_WORKER_IN_FLIGHT = 4;
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function nextAnimationFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 function waitForMapStyleLoad(map: MapLibreMap, timeoutMs = 15_000): Promise<void> {
@@ -49,31 +58,7 @@ function waitForMapStyleLoad(map: MapLibreMap, timeoutMs = 15_000): Promise<void
 }
 
 /**
- * Guarantee MapLibre executes at least one full WebGL paint after the latest `jumpTo()`
- * and yields one animation frame so the drawing buffer is flushed before `drawImage()`.
- */
-async function waitForFreshWebGLFrame(map: MapLibreMap, timeoutMs = 1000): Promise<void> {
-  await new Promise<void>((resolve) => {
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      map.off('render', done);
-      resolve();
-    };
-    const timer = setTimeout(done, timeoutMs);
-    map.once('render', done);
-    map.triggerRepaint();
-  });
-  await nextAnimationFrame();
-}
-
-/**
- * Strict tile readiness gate: waits until `tlcache://` has zero in-flight fetches AND
- * MapLibre confirms `isStyleLoaded() && areTilesLoaded() && loaded()`.
- * Because dynamic routes are drawn on Canvas2D (zero GeoJSON sources on MapLibre),
- * `areTilesLoaded()` strictly reflects OpenFreeMap basemap vector tiles.
+ * Strict tile readiness gate used during Phase 1 pre-caching.
  */
 async function waitForTilesStrictlyReady(
   map: MapLibreMap,
@@ -85,7 +70,12 @@ async function waitForTilesStrictlyReady(
   while (performance.now() < deadline) {
     if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
 
-    if (map.isStyleLoaded() && map.areTilesLoaded() && map.loaded() && getTileCacheStats().inFlight === 0) {
+    if (
+      map.isStyleLoaded() &&
+      map.areTilesLoaded() &&
+      map.loaded() &&
+      getTileCacheStats().inFlight === 0
+    ) {
       return true;
     }
 
@@ -119,6 +109,115 @@ async function waitForTilesStrictlyReady(
   }
 
   return Boolean(map.isStyleLoaded()) && map.areTilesLoaded();
+}
+
+/**
+ * Single-paint frame capture: updates camera via `jumpTo()` and awaits the EXACT `render`
+ * event where MapLibre's `painter.render()` has just drawn the new pose AND all visible
+ * basemap vector tiles are verified loaded (`areTilesLoaded() && loaded() && inFlight === 0`).
+ *
+ * Eliminates the duplicate repaint + redundant 2nd `requestAnimationFrame` wait that
+ * previously halved throughput on every frame, while preserving 100% tile verification.
+ */
+function renderSingleVerifiedMapFrame(
+  map: MapLibreMap,
+  cam: FrameState['camera'],
+  timeoutMs = 10_000,
+  signal?: AbortSignal,
+  forceRepaint = false
+): Promise<{ tilesReady: boolean; waitedForTiles: boolean }> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Export cancelled by user', 'AbortError'));
+      return;
+    }
+
+    let settled = false;
+    let sawTileWait = false;
+
+    const cleanup = () => {
+      clearTimeout(timeoutTimer);
+      clearInterval(nudgeTimer);
+      map.off('render', onRender);
+      map.off('idle', onIdle);
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const finish = (tilesReady: boolean) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ tilesReady, waitedForTiles: sawTileWait });
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new DOMException('Export cancelled by user', 'AbortError'));
+    };
+
+    const isStrictlyReady = () =>
+      Boolean(map.isStyleLoaded()) &&
+      map.areTilesLoaded() &&
+      map.loaded() &&
+      getTileCacheStats().inFlight === 0;
+
+    const onRender = () => {
+      if (isStrictlyReady()) {
+        finish(true);
+      } else {
+        sawTileWait = true;
+      }
+    };
+
+    const onIdle = () => {
+      if (Boolean(map.isStyleLoaded()) && map.areTilesLoaded() && getTileCacheStats().inFlight === 0) {
+        finish(true);
+      }
+    };
+
+    const timeoutTimer = setTimeout(() => {
+      finish(Boolean(map.isStyleLoaded()) && map.areTilesLoaded());
+    }, timeoutMs);
+
+    // Safety nudge if a tile finishes decoding from cache without re-triggering a paint
+    const nudgeTimer = setInterval(() => {
+      if (settled) return;
+      if (isStrictlyReady()) {
+        finish(true);
+      } else if (getTileCacheStats().inFlight === 0) {
+        map.triggerRepaint();
+      }
+    }, 180);
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+    map.on('render', onRender);
+    map.on('idle', onIdle);
+
+    map.jumpTo({
+      center: cam.center,
+      zoom: cam.zoom,
+      pitch: cam.pitch,
+      bearing: cam.bearing,
+    });
+
+    // If `jumpTo` did not dirty the map (identical pose) or caller requested an explicit retry repaint
+    if (forceRepaint || map.loaded()) {
+      map.triggerRepaint();
+    }
+  });
+}
+
+function camerasEqual(a: FrameState['camera'] | null, b: FrameState['camera']): boolean {
+  if (!a) return false;
+  return (
+    a.center[0] === b.center[0] &&
+    a.center[1] === b.center[1] &&
+    a.zoom === b.zoom &&
+    a.pitch === b.pitch &&
+    a.bearing === b.bearing
+  );
 }
 
 /**
@@ -166,7 +265,7 @@ function buildTilePrefetchWaypoints(
 }
 
 /**
- * Fast <0.1ms sanity check on a 16×16 downscaled sample of MapLibre's WebGL canvas
+ * Fast 16×16 downscaled sanity probe on MapLibre's WebGL canvas
  * to detect transparent/blank WebGL buffers or unrendered flat background frames.
  */
 function inspectMapCanvasBlankness(
@@ -207,6 +306,217 @@ function inspectMapCanvasBlankness(
   };
 }
 
+/**
+ * Collect same-origin @font-face rules loaded by Next.js (`Space Grotesk`, `Plus Jakarta Sans`,
+ * `JetBrains Mono`) so Canvas2D text inside the OffscreenCanvas export worker matches Studio identically.
+ */
+function collectDocumentFontsForWorker(): WorkerFontDescriptor[] {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return [];
+  const results: WorkerFontDescriptor[] = [];
+  const seen = new Set<string>();
+  const origin = window.location.origin;
+
+  const mapAlias = (rawFamily: string): string | null => {
+    const clean = rawFamily.replace(/^['"]|['"]$/g, '');
+    const lower = clean.toLowerCase();
+    if (lower.includes('space_grotesk') || lower.includes('space grotesk')) return 'Space Grotesk';
+    if (lower.includes('plus_jakarta') || lower.includes('plus jakarta')) return 'Plus Jakarta Sans';
+    if (lower.includes('jetbrains_mono') || lower.includes('jetbrains mono')) return 'JetBrains Mono';
+    return null;
+  };
+
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
+      const style = (rule as CSSFontFaceRule).style;
+      const rawFamily = style.getPropertyValue('font-family');
+      const rawSrc = style.getPropertyValue('src');
+      const alias = mapAlias(rawFamily);
+      if (!alias || !rawSrc) continue;
+
+      // Resolve relative Next.js static font URLs to absolute origin URLs for the Web Worker
+      const absSrc = rawSrc.replace(/url\((['"]?)([^)'"]+)\1\)/g, (_m, _q, relUrl: string) => {
+        try {
+          return `url("${new URL(relUrl, origin).href}")`;
+        } catch {
+          return `url("${relUrl}")`;
+        }
+      });
+
+      const weight = style.getPropertyValue('font-weight') || '400';
+      const fontStyle = style.getPropertyValue('font-style') || 'normal';
+      const key = `${alias}|${weight}|${fontStyle}|${absSrc}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      results.push({ family: alias, src: absSrc, weight, style: fontStyle });
+    }
+  }
+
+  return results;
+}
+
+function collectProjectedTransferables(projected: ProjectedFrameGeometry): Transferable[] {
+  const list: Transferable[] = [];
+  for (const buf of projected.upcomingLegs) {
+    if (buf.byteLength > 0) list.push(buf.buffer);
+  }
+  for (const buf of projected.revealedLegs) {
+    if (buf.byteLength > 0) list.push(buf.buffer);
+  }
+  return list;
+}
+
+interface WorkerPipelineHandle {
+  sendFrame: (
+    msg: Omit<Extract<FrameEncoderInMessage, { type: 'frame' }>, 'type'>,
+    transfer: Transferable[]
+  ) => Promise<void>;
+  finalize: () => Promise<{ buffer: ArrayBuffer; compositeMs: number; encodeMuxMs: number }>;
+  abort: () => void;
+  terminate: () => void;
+}
+
+async function createWorkerEncoderPipeline(params: {
+  width: number;
+  height: number;
+  fps: 30 | 60;
+  codec: string;
+  bitrate: number;
+  project: TripProject;
+  photos: Array<{ id: string; bitmap: ImageBitmap }>;
+  previewWidth: number;
+  previewHeight: number;
+  onAck: (frameIndex: number, previewBitmap?: ImageBitmap) => void;
+  signal?: AbortSignal;
+}): Promise<WorkerPipelineHandle> {
+  const worker = new Worker(new URL('../../workers/frame-encoder.worker.ts', import.meta.url), {
+    type: 'module',
+  });
+
+  let inFlight = 0;
+  let fatalError: Error | null = null;
+  let creditResolver: (() => void) | null = null;
+  let readyResolver: (() => void) | null = null;
+  let readyRejecter: ((err: Error) => void) | null = null;
+  let doneResolver:
+    | ((res: { buffer: ArrayBuffer; compositeMs: number; encodeMuxMs: number }) => void)
+    | null = null;
+  let doneRejecter: ((err: Error) => void) | null = null;
+
+  const failAll = (err: Error) => {
+    fatalError = err;
+    readyRejecter?.(err);
+    readyRejecter = null;
+    doneRejecter?.(err);
+    doneRejecter = null;
+    creditResolver?.();
+    creditResolver = null;
+  };
+
+  worker.onmessage = (event: MessageEvent<FrameEncoderOutMessage>) => {
+    const msg = event.data;
+    if (msg.type === 'ready') {
+      readyResolver?.();
+      readyResolver = null;
+    } else if (msg.type === 'ack') {
+      inFlight = Math.max(0, inFlight - 1);
+      if (creditResolver && inFlight < MAX_WORKER_IN_FLIGHT) {
+        const wake = creditResolver;
+        creditResolver = null;
+        wake();
+      }
+      params.onAck(msg.frameIndex, msg.previewBitmap);
+    } else if (msg.type === 'done') {
+      doneResolver?.({
+        buffer: msg.buffer,
+        compositeMs: msg.compositeMs,
+        encodeMuxMs: msg.encodeMuxMs,
+      });
+      doneResolver = null;
+    } else if (msg.type === 'error') {
+      failAll(new Error(msg.message));
+    }
+  };
+
+  worker.onerror = (ev) => {
+    failAll(new Error(ev.message || 'Export worker crashed unexpectedly.'));
+  };
+
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    readyResolver = resolve;
+    readyRejecter = reject;
+  });
+
+  const fonts = collectDocumentFontsForWorker();
+  const initTransfer: Transferable[] = params.photos.map((p) => p.bitmap);
+  worker.postMessage(
+    {
+      type: 'init',
+      width: params.width,
+      height: params.height,
+      fps: params.fps,
+      codec: params.codec,
+      bitrate: params.bitrate,
+      project: params.project,
+      photos: params.photos,
+      fonts,
+      previewWidth: params.previewWidth,
+      previewHeight: params.previewHeight,
+    } satisfies FrameEncoderInMessage,
+    initTransfer
+  );
+
+  await readyPromise;
+
+  return {
+    sendFrame: async (framePayload, transfer) => {
+      while (inFlight >= MAX_WORKER_IN_FLIGHT) {
+        if (params.signal?.aborted) {
+          throw new DOMException('Export cancelled by user', 'AbortError');
+        }
+        if (fatalError) throw fatalError;
+        await new Promise<void>((resolve) => {
+          creditResolver = resolve;
+        });
+      }
+      if (fatalError) throw fatalError;
+      inFlight++;
+      worker.postMessage(
+        {
+          type: 'frame',
+          ...framePayload,
+        } satisfies FrameEncoderInMessage,
+        transfer
+      );
+    },
+    finalize: () => {
+      if (fatalError) return Promise.reject(fatalError);
+      return new Promise((resolve, reject) => {
+        doneResolver = resolve;
+        doneRejecter = reject;
+        worker.postMessage({ type: 'finalize' } satisfies FrameEncoderInMessage);
+      });
+    },
+    abort: () => {
+      try {
+        worker.postMessage({ type: 'abort' } satisfies FrameEncoderInMessage);
+      } catch {
+        // Ignore postMessage on terminated worker
+      }
+    },
+    terminate: () => {
+      worker.terminate();
+    },
+  };
+}
+
 export interface ExportTripVideoOptions {
   project: TripProject;
   config: ExportConfig;
@@ -220,10 +530,14 @@ export interface ExportTripVideoOptions {
 }
 
 /**
- * Option 2 Deterministic Client-Side H.264 MP4 Exporter:
- *  Phase 1 — Dense camera-path tile pre-caching via `tlcache://` (RAM + Cache Storage + retries)
- *  Phase 2 — Strict per-frame tile readiness gate (`areTilesLoaded() && loaded()`) + blank-frame
- *            pixel guard + projected Canvas2D routes/collages + WebCodecs H.264 + mp4-muxer.
+ * Tier 1 Multithreaded Deterministic Client-Side H.264 MP4 Exporter:
+ *  Phase 1 — Dense camera-path tile pre-caching via `ttcache://` (RAM + Cache Storage + retries)
+ *            with multi-worker MapLibre vector tile decoding (`workerCount = 2..4`).
+ *  Phase 2 — Asynchronous 2-stage Producer/Consumer pipeline:
+ *            • Main Thread (Producer): single-paint tile-verified MapLibre WebGL capture +
+ *              gated 16×16 blank-frame guard + lightweight `projectFrameGeometry()`.
+ *            • Dedicated Worker (Consumer): OffscreenCanvas 2D overlay compositing + WebCodecs
+ *              H.264 `VideoEncoder` + `mp4-muxer` overlapped via zero-copy `ImageBitmap` transfers.
  */
 export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<ExportVideoResult> {
   const { project, config, getPhotoBlob, onProgress, mapHostEl, previewCanvasEl, signal } = options;
@@ -265,140 +579,384 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
     message: 'Decoding trip photos for collage compositing…',
   });
 
-  const featuredIds = new Set<string>();
-  for (const stop of project.stops) {
-    for (const pid of stop.featuredPhotoIds) featuredIds.add(pid);
-  }
+  const featuredIds = Array.from(
+    new Set(project.stops.flatMap((stop) => stop.featuredPhotoIds))
+  );
 
-  const bitmaps: LoadedBitmapMap = new Map();
-  const createdBitmaps: ImageBitmap[] = [];
-
-  try {
-    for (const photoId of featuredIds) {
+  // Decode featured photo blobs in parallel
+  const photoBlobs = await Promise.all(
+    featuredIds.map(async (photoId) => {
       if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
       const blob = await getPhotoBlob(photoId);
-      if (!blob) continue;
-      const bmp = await createImageBitmap(blob);
-      bitmaps.set(photoId, bmp);
-      createdBitmaps.push(bmp);
-    }
+      return blob ? { id: photoId, blob } : null;
+    })
+  );
 
-    // Mount export MapLibre container INSIDE the viewport (scaled neatly inside ExportModal if provided)
-    // so Chromium never throttles off-viewport WebGL swapchains or rAF scheduling.
-    const container = document.createElement('div');
-    container.style.width = `${width}px`;
-    container.style.height = `${height}px`;
-    container.style.pointerEvents = 'none';
+  const decodedPhotos: Array<{ id: string; bitmap: ImageBitmap }> = [];
+  for (const item of photoBlobs) {
+    if (!item) continue;
+    if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+    const bitmap = await createImageBitmap(item.blob);
+    decodedPhotos.push({ id: item.id, bitmap });
+  }
 
-    let fallbackHost: HTMLDivElement | null = null;
-    if (mapHostEl) {
-      const hostRect = mapHostEl.getBoundingClientRect();
-      const scale = hostRect.width > 0 ? hostRect.width / width : 0.2;
-      container.style.position = 'absolute';
-      container.style.left = '0px';
-      container.style.top = '0px';
-      container.style.transformOrigin = 'top left';
-      container.style.transform = `scale(${scale})`;
-      mapHostEl.appendChild(container);
-    } else {
-      fallbackHost = document.createElement('div');
-      fallbackHost.style.position = 'fixed';
-      fallbackHost.style.left = '0px';
-      fallbackHost.style.top = '0px';
-      fallbackHost.style.width = '180px';
-      fallbackHost.style.height = '180px';
-      fallbackHost.style.overflow = 'hidden';
-      fallbackHost.style.opacity = '0.01';
-      fallbackHost.style.pointerEvents = 'none';
-      fallbackHost.style.zIndex = '-1';
-      container.style.transformOrigin = 'top left';
-      container.style.transform = `scale(${180 / Math.max(width, height)})`;
-      fallbackHost.appendChild(container);
-      document.body.appendChild(fallbackHost);
-    }
+  // Track ownership so any bitmaps NOT transferred to a worker are always closed in finally
+  let unownedBitmapsToClose: ImageBitmap[] = decodedPhotos.map((p) => p.bitmap);
 
-    let exportMap: MapLibreMap | null = null;
-    let encoder: VideoEncoder | null = null;
+  // Mount export MapLibre container INSIDE the viewport (scaled neatly inside ExportModal if provided)
+  // so Chromium never throttles off-viewport WebGL swapchains or rAF scheduling.
+  const container = document.createElement('div');
+  container.style.width = `${width}px`;
+  container.style.height = `${height}px`;
+  container.style.pointerEvents = 'none';
 
-    try {
-      const style = await loadThemedMapStyle(project.settings.mapTheme);
-      const firstFrame = computeFrameState(project, schedule, 0);
+  let fallbackHost: HTMLDivElement | null = null;
+  if (mapHostEl) {
+    const hostRect = mapHostEl.getBoundingClientRect();
+    const scale = hostRect.width > 0 ? hostRect.width / width : 0.2;
+    container.style.position = 'absolute';
+    container.style.left = '0px';
+    container.style.top = '0px';
+    container.style.transformOrigin = 'top left';
+    container.style.transform = `scale(${scale})`;
+    mapHostEl.appendChild(container);
+  } else {
+    fallbackHost = document.createElement('div');
+    fallbackHost.style.position = 'fixed';
+    fallbackHost.style.left = '0px';
+    fallbackHost.style.top = '0px';
+    fallbackHost.style.width = '180px';
+    fallbackHost.style.height = '180px';
+    fallbackHost.style.overflow = 'hidden';
+    fallbackHost.style.opacity = '0.01';
+    fallbackHost.style.pointerEvents = 'none';
+    fallbackHost.style.zIndex = '-1';
+    container.style.transformOrigin = 'top left';
+    container.style.transform = `scale(${180 / Math.max(width, height)})`;
+    fallbackHost.appendChild(container);
+    document.body.appendChild(fallbackHost);
+  }
 
-      exportMap = new maplibregl.Map({
-        container,
-        style,
-        center: firstFrame.camera.center,
-        zoom: firstFrame.camera.zoom,
-        pitch: firstFrame.camera.pitch,
-        bearing: firstFrame.camera.bearing,
-        interactive: false,
-        attributionControl: false,
-        canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
-        fadeDuration: 0,
-        pixelRatio: 1,
-        maxTileCacheSize: 600,
-        maxTileCacheZoomLevels: 14,
-        cancelPendingTileRequestsWhileZooming: false,
-        transformRequest: transformOpenFreeMapRequest,
-      });
+  let exportMap: MapLibreMap | null = null;
+  let workerPipeline: WorkerPipelineHandle | null = null;
+  let fallbackEncoder: VideoEncoder | null = null;
 
-      await waitForMapStyleLoad(exportMap);
+  try {
+    const style = await loadThemedMapStyle(project.settings.mapTheme);
+    const firstFrame = computeFrameState(project, schedule, 0);
 
-      // -----------------------------------------------------------------------
-      // PHASE 1: Dense Camera-Path Tile Caching into Local RAM + Cache Storage
-      // -----------------------------------------------------------------------
-      const waypoints = buildTilePrefetchWaypoints(project, schedule);
-      for (let wIdx = 0; wIdx < waypoints.length; wIdx++) {
-        if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-        const cam = waypoints[wIdx];
-        exportMap.jumpTo({
-          center: cam.center,
-          zoom: cam.zoom,
-          pitch: cam.pitch,
-          bearing: cam.bearing,
-        });
-        await waitForTilesStrictlyReady(exportMap, 10_000, signal);
+    exportMap = new maplibregl.Map({
+      container,
+      style,
+      center: firstFrame.camera.center,
+      zoom: firstFrame.camera.zoom,
+      pitch: firstFrame.camera.pitch,
+      bearing: firstFrame.camera.bearing,
+      interactive: false,
+      attributionControl: false,
+      canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
+      fadeDuration: 0,
+      pixelRatio: 1,
+      maxTileCacheSize: 600,
+      maxTileCacheZoomLevels: 14,
+      cancelPendingTileRequestsWhileZooming: false,
+      transformRequest: transformOpenFreeMapRequest,
+    });
 
-        const stats = getTileCacheStats();
-        const cachePct = Math.round(5 + ((wIdx + 1) / waypoints.length) * 23);
-        onProgress({
-          phase: 'caching',
-          currentFrame: 0,
-          totalFrames,
-          percent: cachePct,
-          elapsedMs: performance.now() - startedAt,
-          etaMs: null,
-          tilesCached: stats.cachedEntries,
-          cacheHits: stats.cacheHits,
-          message: `Caching map tiles (${wIdx + 1}/${waypoints.length} poses · ${stats.cachedEntries} tiles ready)…`,
-        });
-      }
+    await waitForMapStyleLoad(exportMap);
 
-      // Reset cleanly to Frame 0 after pre-caching
+    // -----------------------------------------------------------------------
+    // PHASE 1: Dense Camera-Path Tile Caching into Local RAM + Cache Storage
+    // -----------------------------------------------------------------------
+    const cachingStart = performance.now();
+    const waypoints = buildTilePrefetchWaypoints(project, schedule);
+    for (let wIdx = 0; wIdx < waypoints.length; wIdx++) {
+      if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
+      const cam = waypoints[wIdx];
       exportMap.jumpTo({
-        center: firstFrame.camera.center,
-        zoom: firstFrame.camera.zoom,
-        pitch: firstFrame.camera.pitch,
-        bearing: firstFrame.camera.bearing,
+        center: cam.center,
+        zoom: cam.zoom,
+        pitch: cam.pitch,
+        bearing: cam.bearing,
       });
       await waitForTilesStrictlyReady(exportMap, 10_000, signal);
-      await waitForFreshWebGLFrame(exportMap);
 
-      // Composite & 16×16 blank-frame probe canvases
+      const stats = getTileCacheStats();
+      const cachePct = Math.round(5 + ((wIdx + 1) / waypoints.length) * 23);
+      onProgress({
+        phase: 'caching',
+        currentFrame: 0,
+        totalFrames,
+        percent: cachePct,
+        elapsedMs: performance.now() - startedAt,
+        etaMs: null,
+        tilesCached: stats.cachedEntries,
+        cacheHits: stats.cacheHits,
+        message: `Caching map tiles (${wIdx + 1}/${waypoints.length} poses · ${stats.cachedEntries} tiles ready)…`,
+      });
+    }
+
+    // Reset cleanly to Frame 0 after pre-caching
+    await renderSingleVerifiedMapFrame(exportMap, firstFrame.camera, 10_000, signal, true);
+    const cachingMs = Math.round(performance.now() - cachingStart);
+
+    // Pre-densify curved visual route paths once for the entire export
+    const denseLegs = precomputeDenseVisualLegs(project);
+
+    // 16×16 blank-frame probe canvas (used selectively on transition/risky frames)
+    const probeCanvas = document.createElement('canvas');
+    probeCanvas.width = 16;
+    probeCanvas.height = 16;
+    const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
+    const previewCtx = previewCanvasEl ? previewCanvasEl.getContext('2d') : null;
+
+    const frameDurationUs = Math.round(1_000_000 / fps);
+    const uiStride = fps === 60 ? 6 : 3;
+    const previewStride = fps === 60 ? 10 : 5;
+
+    let verifiedFrames = 0;
+    let unverifiedFrames = 0;
+    let blankFramesRetried = 0;
+    let mapPaintMs = 0;
+    let blankProbeMs = 0;
+    let compositeMs = 0;
+    let encodeMuxMs = 0;
+
+    // -----------------------------------------------------------------------
+    // PHASE 2: Try Tier 1 Dedicated Worker Pipeline (with automatic fallback)
+    // -----------------------------------------------------------------------
+    const renderStart = performance.now();
+    const canUseWorker =
+      typeof Worker !== 'undefined' &&
+      typeof OffscreenCanvas !== 'undefined' &&
+      typeof createImageBitmap !== 'undefined';
+
+    let pipelineMode: ExportDiagnostics['pipelineMode'] = 'single-thread';
+
+    if (canUseWorker) {
+      try {
+        workerPipeline = await createWorkerEncoderPipeline({
+          width,
+          height,
+          fps,
+          codec: cap.codec,
+          bitrate: spec.bitrate,
+          project,
+          photos: decodedPhotos,
+          previewWidth: previewCanvasEl?.width ?? 0,
+          previewHeight: previewCanvasEl?.height ?? 0,
+          signal,
+          onAck: (ackedFrameIndex, previewBitmap) => {
+            if (previewBitmap) {
+              try {
+                if (previewCtx && previewCanvasEl) {
+                  previewCtx.clearRect(0, 0, previewCanvasEl.width, previewCanvasEl.height);
+                  previewCtx.drawImage(
+                    previewBitmap,
+                    0,
+                    0,
+                    previewCanvasEl.width,
+                    previewCanvasEl.height
+                  );
+                }
+              } finally {
+                previewBitmap.close();
+              }
+            }
+
+            if (ackedFrameIndex % uiStride === 0 || ackedFrameIndex === totalFrames - 1) {
+              const elapsed = performance.now() - renderStart;
+              const progressFrac = (ackedFrameIndex + 1) / totalFrames;
+              const etaMs =
+                progressFrac > 0.03
+                  ? Math.max(0, (elapsed / progressFrac) * (1 - progressFrac))
+                  : null;
+              const stats = getTileCacheStats();
+
+              onProgress({
+                phase: 'rendering',
+                currentFrame: ackedFrameIndex + 1,
+                totalFrames,
+                percent: Math.min(96, Math.round(28 + progressFrac * 68)),
+                elapsedMs: performance.now() - startedAt,
+                etaMs,
+                tilesCached: stats.cachedEntries,
+                cacheHits: stats.cacheHits,
+                blankFramesRetried,
+                message: `Rendering frame ${ackedFrameIndex + 1} / ${totalFrames}…`,
+              });
+            }
+          },
+        });
+        // Worker now owns all transferred photo ImageBitmaps
+        unownedBitmapsToClose = [];
+        pipelineMode = 'worker-pipeline';
+      } catch (workerErr) {
+        console.warn(
+          '[TravelTicks] Export worker unavailable, falling back to main-thread encoder:',
+          workerErr
+        );
+        workerPipeline?.terminate();
+        workerPipeline = null;
+        // Re-decode photo bitmaps in case transfer detached originals before error
+        unownedBitmapsToClose = [];
+        decodedPhotos.length = 0;
+        for (const item of photoBlobs) {
+          if (!item) continue;
+          const bitmap = await createImageBitmap(item.blob);
+          decodedPhotos.push({ id: item.id, bitmap });
+          unownedBitmapsToClose.push(bitmap);
+        }
+      }
+    }
+
+    let mp4Buffer: ArrayBuffer;
+
+    if (workerPipeline) {
+      // === TIER 1 MULTITHREADED WORKER PIPELINE ===
+      let prevCam: FrameState['camera'] | null = firstFrame.camera;
+      let prevVerified = true;
+      let prevSegmentType: FrameState['segmentType'] | null = null;
+      let prevStopIndex = -1;
+      let prevZoomFloor = -1;
+
+      for (let i = 0; i < totalFrames; i++) {
+        if (signal?.aborted) {
+          throw new DOMException('Export cancelled by user', 'AbortError');
+        }
+
+        const timeMs = (i * 1000) / fps;
+        const frameState = computeFrameState(project, schedule, timeMs);
+
+        // 1. Single-paint verified WebGL map frame on main thread
+        const tMap0 = performance.now();
+        let tilesReady = true;
+        let waitedForTiles = false;
+        const reuseCurrentWebGL =
+          (i === 0 && camerasEqual(prevCam, frameState.camera) && prevVerified) ||
+          (i > 0 && camerasEqual(prevCam, frameState.camera) && prevVerified);
+
+        if (!reuseCurrentWebGL) {
+          const res = await renderSingleVerifiedMapFrame(
+            exportMap,
+            frameState.camera,
+            10_000,
+            signal
+          );
+          tilesReady = res.tilesReady;
+          waitedForTiles = res.waitedForTiles;
+        }
+        prevCam = frameState.camera;
+        mapPaintMs += performance.now() - tMap0;
+
+        // 2. Smart gated 16×16 blank-frame probe (on first frame, tile waits, transitions, zoom crossings & 1Hz audit)
+        const zoomFloor = Math.floor(frameState.camera.zoom);
+        const shouldProbe =
+          i === 0 ||
+          waitedForTiles ||
+          !tilesReady ||
+          frameState.segmentType !== prevSegmentType ||
+          frameState.activeStopIndex !== prevStopIndex ||
+          zoomFloor !== prevZoomFloor ||
+          i % fps === 0;
+
+        prevSegmentType = frameState.segmentType;
+        prevStopIndex = frameState.activeStopIndex;
+        prevZoomFloor = zoomFloor;
+
+        const tProbe0 = performance.now();
+        if (shouldProbe && probeCtx) {
+          let check = inspectMapCanvasBlankness(exportMap.getCanvas(), probeCanvas, probeCtx);
+          let attempts = 0;
+          while ((check.transparent || (check.uniformFlat && !tilesReady)) && attempts < 2) {
+            blankFramesRetried++;
+            attempts++;
+            const retryRes = await renderSingleVerifiedMapFrame(
+              exportMap,
+              frameState.camera,
+              6000,
+              signal,
+              true
+            );
+            tilesReady = retryRes.tilesReady;
+            check = inspectMapCanvasBlankness(exportMap.getCanvas(), probeCanvas, probeCtx);
+          }
+          if (!check.transparent && tilesReady) {
+            verifiedFrames++;
+            prevVerified = true;
+          } else {
+            unverifiedFrames++;
+            prevVerified = false;
+          }
+        } else if (tilesReady) {
+          verifiedFrames++;
+          prevVerified = true;
+        } else {
+          unverifiedFrames++;
+          prevVerified = false;
+        }
+        blankProbeMs += performance.now() - tProbe0;
+
+        // 3. Project tiny screen-space overlay geometry + zero-copy snapshot WebGL framebuffer
+        const tSnap0 = performance.now();
+        const projected = projectFrameGeometry(
+          exportMap,
+          width,
+          height,
+          project,
+          frameState,
+          denseLegs
+        );
+        const mapBitmap = await createImageBitmap(exportMap.getCanvas());
+        mapPaintMs += performance.now() - tSnap0;
+
+        // 4. Transfer to Worker for parallel OffscreenCanvas compositing + WebCodecs H.264 + mp4-muxer
+        const transfer: Transferable[] = [mapBitmap, ...collectProjectedTransferables(projected)];
+        const wantPreview = Boolean(previewCtx && (i % previewStride === 0 || i === totalFrames - 1));
+
+        try {
+          await workerPipeline.sendFrame(
+            {
+              frameIndex: i,
+              timestampUs: i * frameDurationUs,
+              durationUs: frameDurationUs,
+              keyFrame: i % (fps * 2) === 0,
+              frameState,
+              projected,
+              mapBitmap,
+              wantPreview,
+            },
+            transfer
+          );
+        } catch (sendErr) {
+          mapBitmap.close();
+          throw sendErr;
+        }
+      }
+
+      onProgress({
+        phase: 'muxing',
+        currentFrame: totalFrames,
+        totalFrames,
+        percent: 98,
+        elapsedMs: performance.now() - startedAt,
+        etaMs: 200,
+        message: 'Finalizing MP4 container…',
+      });
+
+      const finalized = await workerPipeline.finalize();
+      mp4Buffer = finalized.buffer;
+      compositeMs = finalized.compositeMs;
+      encodeMuxMs = finalized.encodeMuxMs;
+    } else {
+      // === FALLBACK SINGLE-THREAD PIPELINE ===
+      const bitmaps: LoadedBitmapMap = new Map(decodedPhotos.map((p) => [p.id, p.bitmap]));
       const compositeCanvas = document.createElement('canvas');
       compositeCanvas.width = width;
       compositeCanvas.height = height;
       const ctx = compositeCanvas.getContext('2d');
       if (!ctx) throw new Error('Unable to acquire 2D export compositing context.');
 
-      const probeCanvas = document.createElement('canvas');
-      probeCanvas.width = 16;
-      probeCanvas.height = 16;
-      const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
-
-      const previewCtx = previewCanvasEl ? previewCanvasEl.getContext('2d') : null;
-
-      // Configure mp4-muxer + WebCodecs VideoEncoder
       const target = new ArrayBufferTarget();
       const muxer = new Muxer({
         target,
@@ -408,16 +966,13 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
       });
 
       let encoderError: Error | null = null;
-      encoder = new VideoEncoder({
-        output: (chunk, meta) => {
-          muxer.addVideoChunk(chunk, meta);
-        },
+      fallbackEncoder = new VideoEncoder({
+        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
         error: (err) => {
           encoderError = err instanceof Error ? err : new Error(String(err));
         },
       });
-
-      encoder.configure({
+      fallbackEncoder.configure({
         codec: cap.codec,
         width,
         height,
@@ -426,64 +981,94 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         avc: { format: 'avc' },
       });
 
-      // -----------------------------------------------------------------------
-      // PHASE 2: Strict Per-Frame Tile Gate + Blank Guard + H.264 Encoding
-      // -----------------------------------------------------------------------
-      const renderStart = performance.now();
-      const frameDurationUs = Math.round(1_000_000 / fps);
-      let verifiedFrames = 0;
-      let unverifiedFrames = 0;
-      let blankFramesRetried = 0;
+      let prevCam: FrameState['camera'] | null = firstFrame.camera;
+      let prevVerified = true;
+      let prevSegmentType: FrameState['segmentType'] | null = null;
+      let prevStopIndex = -1;
+      let prevZoomFloor = -1;
 
       for (let i = 0; i < totalFrames; i++) {
-        if (signal?.aborted) {
-          throw new DOMException('Export cancelled by user', 'AbortError');
-        }
+        if (signal?.aborted) throw new DOMException('Export cancelled by user', 'AbortError');
         if (encoderError) throw encoderError;
 
         const timeMs = (i * 1000) / fps;
         const frameState = computeFrameState(project, schedule, timeMs);
 
-        exportMap.jumpTo({
-          center: frameState.camera.center,
-          zoom: frameState.camera.zoom,
-          pitch: frameState.camera.pitch,
-          bearing: frameState.camera.bearing,
-        });
+        const tMap0 = performance.now();
+        let tilesReady = true;
+        let waitedForTiles = false;
+        if (!(camerasEqual(prevCam, frameState.camera) && prevVerified)) {
+          const res = await renderSingleVerifiedMapFrame(
+            exportMap,
+            frameState.camera,
+            10_000,
+            signal
+          );
+          tilesReady = res.tilesReady;
+          waitedForTiles = res.waitedForTiles;
+        }
+        prevCam = frameState.camera;
+        mapPaintMs += performance.now() - tMap0;
 
-        // Strict tile readiness gate: NEVER skip ahead while any vector tile is still loading/decoding
-        let tilesReady = await waitForTilesStrictlyReady(exportMap, 10_000, signal);
-        await waitForFreshWebGLFrame(exportMap);
+        const zoomFloor = Math.floor(frameState.camera.zoom);
+        const shouldProbe =
+          i === 0 ||
+          waitedForTiles ||
+          !tilesReady ||
+          frameState.segmentType !== prevSegmentType ||
+          frameState.activeStopIndex !== prevStopIndex ||
+          zoomFloor !== prevZoomFloor ||
+          i % fps === 0;
+        prevSegmentType = frameState.segmentType;
+        prevStopIndex = frameState.activeStopIndex;
+        prevZoomFloor = zoomFloor;
 
-        // Blank-frame pixel sanity check (retries if WebGL buffer is empty/transparent or flat while tiles settle)
-        if (probeCtx) {
+        const tProbe0 = performance.now();
+        if (shouldProbe && probeCtx) {
           let check = inspectMapCanvasBlankness(exportMap.getCanvas(), probeCanvas, probeCtx);
           let attempts = 0;
           while ((check.transparent || (check.uniformFlat && !tilesReady)) && attempts < 2) {
             blankFramesRetried++;
             attempts++;
-            tilesReady = await waitForTilesStrictlyReady(exportMap, 6000, signal);
-            await waitForFreshWebGLFrame(exportMap);
+            const retryRes = await renderSingleVerifiedMapFrame(
+              exportMap,
+              frameState.camera,
+              6000,
+              signal,
+              true
+            );
+            tilesReady = retryRes.tilesReady;
             check = inspectMapCanvasBlankness(exportMap.getCanvas(), probeCanvas, probeCtx);
           }
           if (!check.transparent && tilesReady) {
             verifiedFrames++;
+            prevVerified = true;
           } else {
             unverifiedFrames++;
+            prevVerified = false;
           }
         } else if (tilesReady) {
           verifiedFrames++;
+          prevVerified = true;
         } else {
           unverifiedFrames++;
+          prevVerified = false;
         }
+        blankProbeMs += performance.now() - tProbe0;
 
-        // Composite freshly painted WebGL map + projected Canvas2D routes, pins, collages & HUD
+        const tComp0 = performance.now();
+        const projected = projectFrameGeometry(
+          exportMap,
+          width,
+          height,
+          project,
+          frameState,
+          denseLegs
+        );
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(exportMap.getCanvas(), 0, 0, width, height);
-        drawFrameOverlay(ctx, width, height, project, frameState, exportMap, bitmaps);
-
-        // Update Live Render Monitor in ExportModal
-        if (previewCtx && previewCanvasEl) {
+        drawFrameOverlay(ctx, width, height, project, frameState, projected, bitmaps);
+        if (previewCtx && previewCanvasEl && (i % previewStride === 0 || i === totalFrames - 1)) {
           previewCtx.clearRect(0, 0, previewCanvasEl.width, previewCanvasEl.height);
           previewCtx.drawImage(
             compositeCanvas,
@@ -493,31 +1078,30 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
             previewCanvasEl.height
           );
         }
+        compositeMs += performance.now() - tComp0;
 
-        // Encode H.264 VideoFrame & release immediately
+        const tEnc0 = performance.now();
         const videoFrame = new VideoFrame(compositeCanvas, {
           timestamp: i * frameDurationUs,
           duration: frameDurationUs,
         });
         try {
-          encoder.encode(videoFrame, { keyFrame: i % (fps * 2) === 0 });
+          fallbackEncoder.encode(videoFrame, { keyFrame: i % (fps * 2) === 0 });
         } finally {
           videoFrame.close();
         }
-
-        while (encoder.encodeQueueSize >= 6) {
+        while (fallbackEncoder.encodeQueueSize >= 6) {
           if (signal?.aborted) throw new DOMException('Export cancelled', 'AbortError');
-          await sleep(8);
+          await sleep(4);
         }
+        encodeMuxMs += performance.now() - tEnc0;
 
-        const uiStride = fps === 60 ? 6 : 3;
         if (i % uiStride === 0 || i === totalFrames - 1) {
           const elapsed = performance.now() - renderStart;
           const progressFrac = (i + 1) / totalFrames;
           const etaMs =
             progressFrac > 0.03 ? Math.max(0, (elapsed / progressFrac) * (1 - progressFrac)) : null;
           const stats = getTileCacheStats();
-
           onProgress({
             phase: 'rendering',
             currentFrame: i + 1,
@@ -540,63 +1124,87 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         totalFrames,
         percent: 98,
         elapsedMs: performance.now() - startedAt,
-        etaMs: 300,
+        etaMs: 200,
         message: 'Finalizing MP4 container…',
       });
 
-      await encoder.flush();
+      const tFlush0 = performance.now();
+      await fallbackEncoder.flush();
       if (encoderError) throw encoderError;
-      encoder.close();
-      encoder = null;
-
+      fallbackEncoder.close();
+      fallbackEncoder = null;
       muxer.finalize();
-      const mp4Blob = new Blob([target.buffer], { type: 'video/mp4' });
-      const finalStats = getTileCacheStats();
-      const totalElapsedMs = performance.now() - startedAt;
-
-      onProgress({
-        phase: 'done',
-        currentFrame: totalFrames,
-        totalFrames,
-        percent: 100,
-        elapsedMs: totalElapsedMs,
-        etaMs: 0,
-        tilesCached: finalStats.cachedEntries,
-        cacheHits: finalStats.cacheHits,
-        blankFramesRetried,
-        message: 'Export complete!',
-      });
-
-      return {
-        blob: mp4Blob,
-        diagnostics: {
-          totalFrames,
-          verifiedFrames,
-          tilesCached: finalStats.cachedEntries,
-          cacheHits: finalStats.cacheHits,
-          networkFetches: finalStats.networkFetches,
-          blankFramesRetried,
-          unverifiedFrames,
-          elapsedMs: totalElapsedMs,
-        },
-      };
-    } finally {
-      if (encoder && encoder.state !== 'closed') {
-        try {
-          encoder.close();
-        } catch {
-          // Ignore close errors on abort
-        }
-      }
-      if (exportMap) {
-        exportMap.remove();
-      }
-      container.remove();
-      fallbackHost?.remove();
+      encodeMuxMs += performance.now() - tFlush0;
+      mp4Buffer = target.buffer;
     }
+
+    const mp4Blob = new Blob([mp4Buffer], { type: 'video/mp4' });
+    const finalStats = getTileCacheStats();
+    const totalElapsedMs = performance.now() - startedAt;
+    const renderEncodeMs = Math.max(1, performance.now() - renderStart);
+    const renderFps = Math.round((totalFrames / (renderEncodeMs / 1000)) * 10) / 10;
+    const avgFrameMs = Math.round((renderEncodeMs / totalFrames) * 10) / 10;
+
+    const diagnostics: ExportDiagnostics = {
+      totalFrames,
+      verifiedFrames,
+      tilesCached: finalStats.cachedEntries,
+      cacheHits: finalStats.cacheHits,
+      networkFetches: finalStats.networkFetches,
+      blankFramesRetried,
+      unverifiedFrames,
+      elapsedMs: totalElapsedMs,
+      cachingMs,
+      renderEncodeMs: Math.round(renderEncodeMs),
+      renderFps,
+      avgFrameMs,
+      stageTimingMs: {
+        mapPaintMs: Math.round(mapPaintMs),
+        blankProbeMs: Math.round(blankProbeMs),
+        compositeMs: Math.round(compositeMs),
+        encodeMuxMs: Math.round(encodeMuxMs),
+      },
+      pipelineMode,
+    };
+    console.info('[TravelTicks Export Benchmark]', diagnostics);
+
+    onProgress({
+      phase: 'done',
+      currentFrame: totalFrames,
+      totalFrames,
+      percent: 100,
+      elapsedMs: totalElapsedMs,
+      etaMs: 0,
+      tilesCached: finalStats.cachedEntries,
+      cacheHits: finalStats.cacheHits,
+      blankFramesRetried,
+      message: 'Export complete!',
+    });
+
+    return { blob: mp4Blob, diagnostics };
   } finally {
-    for (const bmp of createdBitmaps) {
-      bmp.close();
+    if (workerPipeline) {
+      workerPipeline.abort();
+      workerPipeline.terminate();
+    }
+    if (fallbackEncoder && fallbackEncoder.state !== 'closed') {
+      try {
+        fallbackEncoder.close();
+      } catch {
+        // Ignore close errors on abort
+      }
+    }
+    if (exportMap) {
+      exportMap.remove();
+    }
+    container.remove();
+    fallbackHost?.remove();
+    for (const bmp of unownedBitmapsToClose) {
+      try {
+        bmp.close();
+      } catch {
+        // Ignore already-closed bitmap
+      }
     }
   }
 }

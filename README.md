@@ -70,9 +70,9 @@ Creating a polished travel recap video usually takes hours of manual keyframing 
    - Left **Itinerary Stops** panel: rename stops/regions, edit dates, pick **0–4 collage photos**, switch between 4 collage styles (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**), **freely add photo-free waypoint stops** at **Start**, **After #N**, **End**, or **Round-trip** (ideal for Home departure/return flights or layovers), reorder or delete stops, reposition map pins directly on the map, click-assign unplaced no-EXIF photos to any stop, and override transport modes between stops.
    - Right **Style & Format** panel: switch aspect ratio (**9:16**, **1:1**, **16:9**), map theme (**Clean Travel**, **Dark Neon**, **Warm Atlas**), target duration (**Auto / 15s / 30s / 60s**), intro/outro text, HUD toggles, and `km`/`mi` units.
 
-4. **Frame-Verified In-Browser MP4 Export (Option 2 Architecture)**
-   - **Phase 1 (Local Tile Caching):** Intercepts OpenFreeMap vector tiles, TileJSON, and font glyphs via a custom `tlcache://` MapLibre protocol backed by RAM + Browser Cache Storage (with automatic retries) and pre-caches every zoom transition along the camera path.
-   - **Phase 2 (Strict Frame-Verified Encoding):** Renders an in-viewport Live Render Monitor while strictly gating every frame on `isStyleLoaded() && areTilesLoaded() && loaded()` + a 16×16 blank-frame pixel guard, composites perspective-projected curved Canvas2D routes/collages/HUD (scaled cleanly across 9:16, 1:1, and 16:9), and encodes fast-start H.264 `.mp4` (**1080p HD / 720p Fast** at **30 fps or 60 fps**) directly via **WebCodecs + `mp4-muxer`**.
+4. **Multithreaded Frame-Verified In-Browser MP4 Export (Option 2 + Tier 1 Worker Pipeline)**
+   - **Phase 1 (Local Tile Caching):** Intercepts OpenFreeMap vector tiles, TileJSON, and font glyphs via a custom `tlcache://` MapLibre protocol backed by RAM + Browser Cache Storage (with automatic retries and `2–4` parallel MapLibre decode workers) and pre-caches every zoom transition along the camera path.
+   - **Phase 2 (2-Stage Pipelined Encoding):** Main thread captures single-paint tile-verified WebGL frames (`areTilesLoaded() && loaded()` + gated `16×16` blank-frame pixel guard on transition/audit frames) and projects lightweight screen geometry (`Float32Array`), transferring zero-copy `ImageBitmap`s to a dedicated **`frame-encoder.worker.ts`** that runs `OffscreenCanvas` 2D overlay compositing + WebCodecs H.264 `VideoEncoder` + `mp4-muxer` in parallel (**1080p HD / 720p Fast** at **30 fps or 60 fps**).
 
 ---
 
@@ -160,7 +160,7 @@ flowchart LR
 
 ## Data Size, Performance & Privacy Profile
 
-- **Map tile caching:** Vector tiles average 20–80 KB each and are cached via `tlcache://` in both RAM (`maxTileCacheSize: 600` decoded in MapLibre) and Browser Cache Storage. A 2,500 km Patagonia fly-through caches ~295 vector/glyph entries once and renders **450/450 verified frames with 0 blank frames in ~55s** (720×1280 @ 30fps); repeat exports reuse cached tiles immediately.
+- **Map tile caching & 1080p 60 fps throughput:** Vector tiles average 20–80 KB each and are cached via `tlcache://` in both RAM (`maxTileCacheSize: 600` decoded across `2–4` MapLibre workers) and Browser Cache Storage. On a 15s **1080×1920 @ 60 fps (900-frame)** Japan export, the Tier 1 worker pipeline renders **900/900 verified frames with 0 blank frames in `50.8s` (`17.7 fps`, 2.56× faster than single-thread `130.3s` / `6.9 fps`)**; repeat exports reuse cached tiles immediately.
 - **Photo memory optimization:** Raw smartphone photos are downscaled immediately on import via `createImageBitmap` + `OffscreenCanvas` into `≤1200px` working blobs (~150–250 KB) and `≤320px` sidebar thumbnails (~15–30 KB).
 - **Exported MP4 size:** A 15s 720×1280 30fps H.264 export weighs **~5.8–6.1 MB**; a 30s 1080×1920 export weighs **~20–30 MB** (~1.4× larger at 60fps).
 - **Privacy by architecture:** Local photos and EXIF headers **never leave the user's browser**.
@@ -175,7 +175,7 @@ flowchart LR
 - **State & Local Persistence:** `zustand` (studio & playback state with debounced persistence), `idb` (`IndexedDB`)
 - **Video Encoding:** Browser `WebCodecs` (`VideoEncoder`, `VideoFrame`) + `mp4-muxer` (fast-start H.264 ISO BMFF)
 - **UI & Icons:** `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
-- **Testing & Fixtures:** `vitest` (12 unit & integration tests across 4 mock trips) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
+- **Testing & Fixtures:** `vitest` (13 unit & integration tests across 4 mock trips) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
 
 ---
 

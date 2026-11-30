@@ -413,14 +413,31 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 </div>
 
                 {diagnostics && (
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-emerald-300/90">
-                    <span className="inline-flex items-center gap-1">
-                      <ShieldCheck className="h-3 w-3" />
-                      {diagnostics.verifiedFrames}/{diagnostics.totalFrames} frames map-verified
-                    </span>
-                    <span>· {diagnostics.tilesCached} tiles cached</span>
-                    <span>· {diagnostics.unverifiedFrames} blank frames</span>
-                    <span>· {formatDurationSec(diagnostics.elapsedMs)}</span>
+                  <div className="space-y-1 font-mono text-[10px] text-emerald-300/90">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="inline-flex items-center gap-1">
+                        <ShieldCheck className="h-3 w-3" />
+                        {diagnostics.verifiedFrames}/{diagnostics.totalFrames} frames map-verified
+                      </span>
+                      <span>· {diagnostics.tilesCached} tiles cached</span>
+                      <span>· {diagnostics.unverifiedFrames} blank frames</span>
+                      <span>· {formatDurationSec(diagnostics.elapsedMs)} total</span>
+                    </div>
+                    <div
+                      data-testid="export-benchmark-stats"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-emerald-200/80"
+                    >
+                      <span>{diagnostics.pipelineMode}</span>
+                      <span>· Render+Encode: {(diagnostics.renderEncodeMs / 1000).toFixed(2)}s</span>
+                      <span>· {diagnostics.renderFps} fps</span>
+                      <span>· {diagnostics.avgFrameMs} ms/frame</span>
+                      <span>
+                        · map {(diagnostics.stageTimingMs.mapPaintMs / 1000).toFixed(1)}s / probe{' '}
+                        {(diagnostics.stageTimingMs.blankProbeMs / 1000).toFixed(1)}s / overlay{' '}
+                        {(diagnostics.stageTimingMs.compositeMs / 1000).toFixed(1)}s / encode{' '}
+                        {(diagnostics.stageTimingMs.encodeMuxMs / 1000).toFixed(1)}s
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>

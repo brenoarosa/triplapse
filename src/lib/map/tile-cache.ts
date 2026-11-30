@@ -179,6 +179,17 @@ export function ensureTileCacheProtocol(): void {
   if (protocolRegistered || typeof window === 'undefined') return;
   protocolRegistered = true;
 
+  // MapLibre GL v5 defaults to 1 worker on Chrome/Linux; unlock 2..4 parallel vector-tile decode workers
+  try {
+    const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+    const targetWorkers = Math.max(2, Math.min(4, Math.floor(cores / 2)));
+    if (typeof maplibregl.setWorkerCount === 'function') {
+      maplibregl.setWorkerCount(targetWorkers);
+    }
+  } catch {
+    // Ignore if worker pool was already initialized
+  }
+
   maplibregl.addProtocol(PROTOCOL_NAME, async (params, abortController) => {
     const httpsUrl = params.url.replace(/^tlcache:\/\//, 'https://');
     const entry = await resolveCachedEntry(httpsUrl, abortController.signal);

@@ -71,6 +71,13 @@ export interface ExportConfig {
   aspectRatio: AspectRatio;
 }
 
+export interface ExportStageTimingMs {
+  mapPaintMs: number;
+  blankProbeMs: number;
+  compositeMs: number;
+  encodeMuxMs: number;
+}
+
 export interface ExportDiagnostics {
   totalFrames: number;
   verifiedFrames: number;
@@ -80,6 +87,12 @@ export interface ExportDiagnostics {
   blankFramesRetried: number;
   unverifiedFrames: number;
   elapsedMs: number;
+  cachingMs: number;
+  renderEncodeMs: number;
+  renderFps: number;
+  avgFrameMs: number;
+  stageTimingMs: ExportStageTimingMs;
+  pipelineMode: 'single-thread' | 'worker-pipeline';
 }
 
 export interface ExportProgress {

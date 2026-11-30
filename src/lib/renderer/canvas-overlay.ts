@@ -8,8 +8,26 @@ import {
   computeOverlayScale,
   drawActiveCollage,
   drawRoundedRectPath,
+  type Canvas2DContext,
   type LoadedBitmapMap,
 } from './collage-layouts';
+
+export interface ProjectedFrameGeometry {
+  /** Interleaved screen coordinates [x0, y0, x1, y1, ...]; NaN marks a horizon break */
+  upcomingLegs: Float32Array[];
+  /** Interleaved screen coordinates for revealed/completed route legs */
+  revealedLegs: Float32Array[];
+  /** Projected stop screen positions indexed identically to project.stops */
+  stopPoints: Array<{ x: number; y: number } | null>;
+  transportPoint?: { x: number; y: number };
+  activeCollagePin?: { x: number; y: number };
+}
+
+function isProjectedGeometry(
+  source: MapLibreMap | ProjectedFrameGeometry | null
+): source is ProjectedFrameGeometry {
+  return source !== null && 'upcomingLegs' in source && Array.isArray(source.upcomingLegs);
+}
 
 function formatHudDate(ms: number): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -45,24 +63,21 @@ function densifyGeoPath(path: GeoPoint[], maxSegmentKm = 35): GeoPoint[] {
 }
 
 /**
- * Project a geographic polyline through MapLibre's active 3D perspective camera into Canvas2D.
- * Guards against extreme behind-horizon coordinates on high pitch angles.
+ * Pre-densify all visual curved legs once before rendering a sequence of frames.
  */
-function traceProjectedPolyline(
-  ctx: CanvasRenderingContext2D,
+export function precomputeDenseVisualLegs(project: TripProject): GeoPoint[][] {
+  return project.legs.map((leg) => densifyGeoPath(getVisualLegPath(leg, project.legs)));
+}
+
+function projectDensePathToBuffer(
   map: MapLibreMap,
-  path: GeoPoint[],
+  dense: GeoPoint[],
   width: number,
   height: number
-): boolean {
-  if (path.length < 2) return false;
-  const dense = densifyGeoPath(path);
+): Float32Array {
+  if (dense.length < 2) return new Float32Array(0);
   const maxBound = Math.max(width, height) * 4;
-
-  ctx.beginPath();
-  let penDown = false;
-  let drewAny = false;
-
+  const coords = new Float32Array(dense.length * 2);
   for (let i = 0; i < dense.length; i++) {
     const p = dense[i];
     const pt = map.project([p.lng, p.lat]);
@@ -71,37 +86,112 @@ function traceProjectedPolyline(
       Number.isFinite(pt.y) &&
       Math.abs(pt.x) < maxBound &&
       Math.abs(pt.y) < maxBound;
+    coords[i * 2] = valid ? pt.x : Number.NaN;
+    coords[i * 2 + 1] = valid ? pt.y : Number.NaN;
+  }
+  return coords;
+}
 
-    if (!valid) {
-      penDown = false;
-      continue;
-    }
+/**
+ * Project all dynamic map-anchored geometry for a single frame on the main thread
+ * so Canvas2D compositing and WebCodecs encoding can run completely off-thread in a Worker.
+ */
+export function projectFrameGeometry(
+  map: MapLibreMap,
+  width: number,
+  height: number,
+  project: TripProject,
+  frame: FrameState,
+  precomputedDenseLegs?: GeoPoint[][]
+): ProjectedFrameGeometry {
+  const denseLegs = precomputedDenseLegs ?? precomputeDenseVisualLegs(project);
+  const upcomingLegs: Float32Array[] = [];
+  const revealedLegs: Float32Array[] = [];
+  const progressByLeg = new Map(frame.revealedLegs.map((r) => [r.legId, r.progress]));
 
-    if (!penDown) {
-      ctx.moveTo(pt.x, pt.y);
-      penDown = true;
-    } else {
-      ctx.lineTo(pt.x, pt.y);
-      drewAny = true;
+  for (let i = 0; i < project.legs.length; i++) {
+    const leg = project.legs[i];
+    const dense = denseLegs[i] ?? [];
+    upcomingLegs.push(projectDensePathToBuffer(map, dense, width, height));
+
+    const progress = progressByLeg.get(leg.id) ?? 0;
+    if (progress > 0.001 && dense.length >= 2) {
+      const sliced = progress >= 0.999 ? dense : slicePolyline(dense, progress);
+      if (sliced.length >= 2) {
+        revealedLegs.push(projectDensePathToBuffer(map, sliced, width, height));
+      }
     }
   }
 
+  const stopPoints: Array<{ x: number; y: number } | null> = project.stops.map((stop) => {
+    const pt = map.project([stop.center.lng, stop.center.lat]);
+    if (!Number.isFinite(pt.x) || !Number.isFinite(pt.y)) return null;
+    return { x: pt.x, y: pt.y };
+  });
+
+  let transportPoint: { x: number; y: number } | undefined;
+  if (frame.activeTransport) {
+    const pt = map.project(frame.activeTransport.position);
+    if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+      transportPoint = { x: pt.x, y: pt.y };
+    }
+  }
+
+  let activeCollagePin: { x: number; y: number } | undefined;
+  if (frame.activeCollage) {
+    const pin = stopPoints[frame.activeStopIndex];
+    if (pin) activeCollagePin = pin;
+  }
+
+  return {
+    upcomingLegs,
+    revealedLegs,
+    stopPoints,
+    transportPoint,
+    activeCollagePin,
+  };
+}
+
+/**
+ * Trace a pre-projected screen coordinate Float32Array ([x0, y0, ...]) into Canvas2D.
+ */
+function traceProjectedBuffer(ctx: Canvas2DContext, coords: Float32Array): boolean {
+  if (coords.length < 4) return false;
+  ctx.beginPath();
+  let penDown = false;
+  let drewAny = false;
+
+  for (let i = 0; i < coords.length; i += 2) {
+    const x = coords[i];
+    const y = coords[i + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      penDown = false;
+      continue;
+    }
+    if (!penDown) {
+      ctx.moveTo(x, y);
+      penDown = true;
+    } else {
+      ctx.lineTo(x, y);
+      drewAny = true;
+    }
+  }
   return drewAny;
 }
 
 /**
  * Draw upcoming dashed itinerary legs, glowing revealed route lines, and stop pins
- * directly on Canvas2D using MapLibre's live 3D projection.
+ * directly on Canvas2D using pre-projected screen geometry.
  * Eliminates all per-frame GeoJSON worker updates so MapLibre's `areTilesLoaded()`
  * strictly tracks basemap vector tiles with zero stalls.
  */
 function drawProjectedRoutesAndPins(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   project: TripProject,
   frame: FrameState,
-  map: MapLibreMap,
+  projected: ProjectedFrameGeometry,
   palette: MapThemePalette
 ): void {
   const s = computeOverlayScale(width, height);
@@ -113,22 +203,16 @@ function drawProjectedRoutesAndPins(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.setLineDash([10 * s, 10 * s]);
-  for (const leg of project.legs) {
-    const visualPath = getVisualLegPath(leg, project.legs);
-    if (traceProjectedPolyline(ctx, map, visualPath, width, height)) {
+  for (const coords of projected.upcomingLegs) {
+    if (traceProjectedBuffer(ctx, coords)) {
       ctx.stroke();
     }
   }
   ctx.restore();
 
   // 2. Revealed / completed animated curved route lines (glow + solid core)
-  const progressByLeg = new Map(frame.revealedLegs.map((r) => [r.legId, r.progress]));
-  for (const leg of project.legs) {
-    const progress = progressByLeg.get(leg.id) ?? 0;
-    const visualPath = getVisualLegPath(leg, project.legs);
-    if (progress <= 0.001 || visualPath.length < 2) continue;
-    const sliced = slicePolyline(visualPath, progress);
-    if (sliced.length < 2) continue;
+  for (const coords of projected.revealedLegs) {
+    if (coords.length < 4) continue;
 
     // Outer soft glow
     ctx.save();
@@ -136,7 +220,7 @@ function drawProjectedRoutesAndPins(
     ctx.lineWidth = Math.max(6, 15 * s);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (traceProjectedPolyline(ctx, map, sliced, width, height)) {
+    if (traceProjectedBuffer(ctx, coords)) {
       ctx.stroke();
     }
     ctx.restore();
@@ -147,7 +231,7 @@ function drawProjectedRoutesAndPins(
     ctx.lineWidth = Math.max(2.5, 5.5 * s);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (traceProjectedPolyline(ctx, map, sliced, width, height)) {
+    if (traceProjectedBuffer(ctx, coords)) {
       ctx.stroke();
     }
     ctx.restore();
@@ -168,9 +252,8 @@ function drawProjectedRoutesAndPins(
     });
 
   for (const { i, visited, isActive } of pinOrder) {
-    const stop = project.stops[i];
-    const pt = map.project([stop.center.lng, stop.center.lat]);
-    if (pt.x < -80 || pt.x > width + 80 || pt.y < -80 || pt.y > height + 80) continue;
+    const pt = projected.stopPoints[i];
+    if (!pt || pt.x < -80 || pt.x > width + 80 || pt.y < -80 || pt.y > height + 80) continue;
 
     ctx.save();
     if (isActive) {
@@ -201,7 +284,7 @@ function drawProjectedRoutesAndPins(
  * Draw crisp OS-independent vector transport icons (no blurry/missing emoji fonts!).
  */
 function drawTransportGlyph(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   mode: TransportMode,
   radius: number,
   color: string
@@ -294,7 +377,7 @@ function drawTransportGlyph(
 }
 
 function drawTimelineHud(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   project: TripProject,
@@ -379,7 +462,7 @@ function drawTimelineHud(
 }
 
 function drawIntroCard(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   project: TripProject,
@@ -434,7 +517,7 @@ function drawIntroCard(
 }
 
 function drawOutroStatsCard(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   project: TripProject,
@@ -513,7 +596,7 @@ function drawOutroStatsCard(
 }
 
 function drawAttribution(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   palette: MapThemePalette
@@ -548,12 +631,12 @@ function drawAttribution(
  * Used identically for both live preview AND deterministic WebCodecs MP4 export.
  */
 export function drawFrameOverlay(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   project: TripProject,
   frame: FrameState,
-  map: MapLibreMap | null,
+  mapOrProjected: MapLibreMap | ProjectedFrameGeometry | null,
   bitmaps: LoadedBitmapMap,
   options?: { clearFirst?: boolean }
 ): void {
@@ -563,14 +646,20 @@ export function drawFrameOverlay(
 
   const palette = MAP_THEMES[project.settings.mapTheme];
   const s = computeOverlayScale(width, height);
+  const projected =
+    mapOrProjected === null
+      ? null
+      : isProjectedGeometry(mapOrProjected)
+        ? mapOrProjected
+        : projectFrameGeometry(mapOrProjected, width, height, project, frame);
 
   // 1. Projected 3D route polylines & stop pins (pure Canvas2D — zero MapLibre GeoJSON stalls)
-  if (map) {
-    drawProjectedRoutesAndPins(ctx, width, height, project, frame, map, palette);
+  if (projected) {
+    drawProjectedRoutesAndPins(ctx, width, height, project, frame, projected, palette);
   }
 
   // 2. Projected Stop Labels on the map (for visited stops; deduplicate overlapping round-trip pins)
-  if (map) {
+  if (projected) {
     ctx.save();
     const drawnLabels: Array<{ x: number; y: number }> = [];
     // Draw active stop label first so it always wins if start & return share the same city
@@ -583,8 +672,8 @@ export function drawFrameOverlay(
 
     for (const i of indices) {
       const stop = project.stops[i];
-      const pt = map.project([stop.center.lng, stop.center.lat]);
-      if (pt.x < -60 || pt.x > width + 60 || pt.y < -40 || pt.y > height + 40) continue;
+      const pt = projected.stopPoints[i];
+      if (!pt || pt.x < -60 || pt.x > width + 60 || pt.y < -40 || pt.y > height + 40) continue;
 
       // Skip if another label was already drawn right on top of this screen point (e.g., same start & return city)
       if (drawnLabels.some((d) => Math.hypot(d.x - pt.x, d.y - pt.y) < 36 * s)) {
@@ -617,8 +706,8 @@ export function drawFrameOverlay(
   }
 
   // 3. Active Transport Badge projected cleanly onto route tip
-  if (frame.activeTransport && map) {
-    const pt = map.project(frame.activeTransport.position);
+  if (frame.activeTransport && projected?.transportPoint) {
+    const pt = projected.transportPoint;
     const radius = 26 * s;
     ctx.save();
     ctx.translate(pt.x, pt.y);
@@ -646,11 +735,6 @@ export function drawFrameOverlay(
 
   // 4. Active Stop Collage Popup
   if (frame.activeCollage) {
-    const activeStop = project.stops[frame.activeStopIndex];
-    const pinPos =
-      activeStop && map
-        ? map.project([activeStop.center.lng, activeStop.center.lat])
-        : undefined;
     drawActiveCollage(
       ctx,
       width,
@@ -658,7 +742,7 @@ export function drawFrameOverlay(
       frame.activeCollage,
       bitmaps,
       palette,
-      pinPos ? { x: pinPos.x, y: pinPos.y } : undefined
+      projected?.activeCollagePin
     );
   }
 

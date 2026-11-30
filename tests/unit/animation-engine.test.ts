@@ -3,6 +3,10 @@ import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { getVisualLegPath } from '@/lib/geo/curve';
 import { searchPlaces } from '@/lib/intelligence/geocoder';
+import {
+  precomputeDenseVisualLegs,
+  projectFrameGeometry,
+} from '@/lib/renderer/canvas-overlay';
 import { computeOverlayScale } from '@/lib/renderer/collage-layouts';
 import { useStudioStore } from '@/store/studio-store';
 import { DEFAULT_TRIP_SETTINGS, getExportDimensions, type TripProject } from '@/types/trip';
@@ -363,5 +367,35 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     const valpoHits = await searchPlaces('Valparaiso', { allowNetwork: false });
     expect(spHits[0]?.name).toBe('São Paulo');
     expect(valpoHits[0]?.name).toBe('Valparaíso');
+  });
+
+  it('pre-densifies curved legs and projects compact transferable screen geometry for the export worker', () => {
+    const project = makeSampleProject();
+    const schedule = buildRenderSchedule(project);
+    const legSeg = schedule.segments.find((s) => s.type === 'leg')!;
+    const midLegFrame = computeFrameState(project, schedule, (legSeg.startMs + legSeg.endMs) / 2);
+
+    const denseLegs = precomputeDenseVisualLegs(project);
+    expect(denseLegs).toHaveLength(1);
+    expect(denseLegs[0].length).toBeGreaterThan(20);
+
+    // Minimal MapLibre-compatible projection stub (lng/lat -> linear screen coords)
+    const fakeMap = {
+      project: ([lng, lat]: [number, number]) => ({
+        x: (lng - 130) * 80,
+        y: (40 - lat) * 80,
+      }),
+    } as unknown as Parameters<typeof projectFrameGeometry>[0];
+
+    const projected = projectFrameGeometry(fakeMap, 1080, 1920, project, midLegFrame, denseLegs);
+    expect(projected.upcomingLegs).toHaveLength(1);
+    expect(projected.upcomingLegs[0]).toBeInstanceOf(Float32Array);
+    expect(projected.upcomingLegs[0].length).toBe(denseLegs[0].length * 2);
+    expect(projected.revealedLegs).toHaveLength(1);
+    expect(projected.revealedLegs[0].length).toBeGreaterThanOrEqual(4);
+    expect(projected.stopPoints).toHaveLength(2);
+    expect(projected.stopPoints.every((pt) => pt !== null && Number.isFinite(pt.x))).toBe(true);
+    expect(projected.transportPoint).toBeDefined();
+    expect(Number.isFinite(projected.transportPoint!.x)).toBe(true);
   });
 });

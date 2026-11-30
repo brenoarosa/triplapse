@@ -77,15 +77,17 @@ triplapse/
 │   │   │   ├── scheduler.ts             # Segment duration allocation (Auto / 15s / 30s / 60s + short waypoint beats)
 │   │   │   └── frame-state.ts           # Pure deterministic computeFrameState(project, schedule, timeMs)
 │   │   ├── renderer/
-│   │   │   ├── canvas-overlay.ts        # Projected 3D curved routes/pins, transport glyphs, collages, HUD, intro/outro
+│   │   │   ├── canvas-overlay.ts        # projectFrameGeometry() + OffscreenCanvas-ready projected routes/collages/HUD
 │   │   │   ├── collage-layouts.ts       # computeOverlayScale + polaroid-stack, editorial-grid, hero-strip, film-strip
-│   │   │   ├── webcodecs-export.ts      # Two-phase local-cache exporter (30/60fps) + blank-frame guard + mp4-muxer
+│   │   │   ├── webcodecs-export.ts      # Tier 1 pipelined producer/consumer exporter (30/60fps) + single-paint tile gate
 │   │   │   └── capabilities.ts          # WebCodecs H.264 profile probing (High@5.1 / 5.0 / 4.2 / Main / Baseline)
 │   │   ├── storage/
 │   │   │   ├── db.ts                    # IndexedDB wrapper via `idb` (trips & assets stores)
 │   │   │   └── project-io.ts            # Portable `.triplapse.zip` backup export & import
 │   │   └── demo/
 │   │       └── sample-trip.ts           # 4-trip Demo catalog & real EXIF-pipeline loader
+│   ├── workers/
+│   │   └── frame-encoder.worker.ts      # Dedicated OffscreenCanvas compositor + WebCodecs H.264 + mp4-muxer worker
 │   ├── store/
 │   │   └── studio-store.ts              # Zustand studio store with 450ms debounced IndexedDB auto-save
 │   └── components/
@@ -315,15 +317,14 @@ export interface ExportDiagnostics {
   3. **4 Collage Layouts (`collage-layouts.ts`):** `polaroid-stack`, `editorial-grid`, `hero-strip`, `film-strip` — all using `drawImageCover` math for distortion-free mixed aspect-ratio cropping.
   4. **Date Progress HUD, Intro Title Card, Outro Stats Card & `© OpenStreetMap • Triplapse` attribution.**
 
-#### C. Two-Phase Frame-Verified WebCodecs Exporter (`webcodecs-export.ts`, `capabilities.ts`)
+#### C. Tier 1 Multithreaded Frame-Verified WebCodecs Exporter (`webcodecs-export.ts`, `frame-encoder.worker.ts`, `capabilities.ts`)
 1. **H.264 Probe (`capabilities.ts`):** Probes `avc1.640033` (High@5.1 for 1080p60) → `avc1.640032` → `avc1.64002a` → `avc1.640028` → `avc1.4d002a` → `avc1.4d0028` → `avc1.420028` → `avc1.64001f` → `avc1.42001f` with even pixel dimensions and 1.4× bitrate scaling at 60 fps.
-2. **In-Viewport Export Map + Live Render Monitor (`ExportModal.tsx`):** Mounts the full-resolution (`pixelRatio: 1`) export `MapLibreMap` inside a CSS-scaled visible monitor box inside `ExportModal` (preventing Chromium off-viewport WebGL throttling) with `canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }`, `fadeDuration: 0`, `maxTileCacheSize: 600`, `maxTileCacheZoomLevels: 14`, and `cancelPendingTileRequestsWhileZooming: false`.
+2. **In-Viewport Export Map + Multi-Worker Decoding (`ExportModal.tsx`, `tile-cache.ts`):** Calls `maplibregl.setWorkerCount(2..4)` (overriding MapLibre v5's Chrome/Linux default of `1` worker) and mounts the full-resolution (`pixelRatio: 1`) export `MapLibreMap` inside a CSS-scaled visible monitor box with `canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }`, `fadeDuration: 0`, `maxTileCacheSize: 600`, `maxTileCacheZoomLevels: 14`, and `cancelPendingTileRequestsWhileZooming: false`.
 3. **Phase 1 (`caching`):** Steps dense camera waypoints every `300ms` (plus all segment boundaries & integer zoom crossings), strictly awaiting `waitForTilesStrictlyReady` until `tlcache://` has `inFlight === 0` and MapLibre reports `isStyleLoaded() && areTilesLoaded() && loaded()`.
-4. **Phase 2 (`rendering`):** For each frame `0 .. totalFrames - 1`:
-   - Calls `exportMap.jumpTo(...)`, awaits `waitForTilesStrictlyReady` + `waitForFreshWebGLFrame` (`render` + `requestAnimationFrame`).
-   - Runs a `<0.1ms` `16×16` pixel probe (`inspectMapCanvasBlankness`) to retry up to 2× if a buffer is transparent or flat while settling.
-   - Composites `exportMap.getCanvas()` + `drawFrameOverlay(...)`, mirrors onto the Live Render Monitor canvas, encodes via `VideoEncoder` (`frame.close()` in `finally`), enforces `encodeQueueSize < 6` backpressure, and muxes into a `fastStart: 'in-memory'` H.264 `.mp4` via `mp4-muxer`.
-   - Returns `{ blob, diagnostics }` showing exact `verifiedFrames / totalFrames`, `tilesCached`, `unverifiedFrames`, and elapsed time.
+4. **Phase 2 (`rendering` — Asynchronous 2-Stage Producer/Consumer Pipeline):**
+   - **Main Thread Producer:** Pre-densifies curved legs once (`precomputeDenseVisualLegs`), executes a single verified WebGL paint per pose (`renderSingleVerifiedMapFrame` — resolving on the exact `'render'` event where `areTilesLoaded() && loaded()` is true, eliminating duplicate repaints and redundant 2nd `rAF` waits), runs the `16×16` blank-frame pixel probe (`inspectMapCanvasBlankness`) on frame 0, tile-wait frames, segment/stop transitions, integer zoom crossings, and a 1 Hz audit (retrying up to 2× synchronously if needed), extracts transferable `Float32Array` screen coordinates via `projectFrameGeometry()`, captures the WebGL canvas with `createImageBitmap()`, and transfers `[mapBitmap, ...buffers]` to the worker under a bounded credit window (`MAX_WORKER_IN_FLIGHT = 4`).
+   - **Dedicated Worker Consumer (`src/workers/frame-encoder.worker.ts`):** Registers document `@font-face` rules via `FontFace` into `self.fonts`, composites `mapBitmap` + `drawFrameOverlay()` onto an `OffscreenCanvas(width, height)` in strict FIFO order, transfers throttled Live Render Monitor `previewBitmap` snapshots back on `ack`, encodes via WebCodecs `VideoEncoder` (`frame.close()` in `finally`, `encodeQueueSize < 6` backpressure), muxes into a `fastStart: 'in-memory'` H.264 `.mp4` via `mp4-muxer`, and transfers the final `ArrayBuffer` back. Automatically falls back to the main thread if `Worker` or `OffscreenCanvas` is unavailable.
+   - **Diagnostics:** Returns `{ blob, diagnostics }` including `verifiedFrames / totalFrames`, `tilesCached`, `unverifiedFrames`, `pipelineMode`, `cachingMs`, `renderEncodeMs`, `renderFps`, `avgFrameMs`, and per-stage `stageTimingMs` (`mapPaintMs`, `blankProbeMs`, `compositeMs`, `encodeMuxMs`).
 
 ---
 
@@ -368,9 +369,11 @@ export interface ExportDiagnostics {
 
 ## 8. Verification Summary
 
-1. **Automated Unit & Integration Tests (`npm test` — Vitest, 12/12 passing):**
+1. **Automated Unit & Integration Tests (`npm test` — Vitest, 13/13 passing):**
    - `tests/unit/ingestion-and-intelligence.test.ts`: Validates all 37 EXIF photos across `N/S/E/W` hemispheres and `+09:00`/`+02:00`/`-03:00` timezones, GPS-less routing to `unplacedPhotoIds`, Album & Takeout ZIP unpacking, pure EXIF adaptive stop clustering across all 4 trips (including Kyoto burst deduplication and Rio tight urban clustering), and timezone-aware Quick Itinerary bucketing.
-   - `tests/unit/animation-engine.test.ts`: Validates segment contiguity, `15s`/`30s`/`60s` presets, 30fps `FrameState` continuity, curved route geometry & opposing round-trip return arcs, aspect-aware overlay scaling & 60fps bitrate scaling, photo-free waypoint framing/deduplication, Studio store insertion/transport preservation/manual unplaced photo assignment, and diacritic-insensitive offline geocoding.
+   - `tests/unit/animation-engine.test.ts`: Validates segment contiguity, `15s`/`30s`/`60s` presets, 30fps `FrameState` continuity, curved route geometry & opposing round-trip return arcs, aspect-aware overlay scaling & 60fps bitrate scaling, photo-free waypoint framing/deduplication, Studio store insertion/transport preservation/manual unplaced photo assignment, diacritic-insensitive offline geocoding, and `precomputeDenseVisualLegs` / `projectFrameGeometry` transferable screen projection.
 2. **Typecheck & Production Build (`npm run typecheck && npm run build`):** Passes cleanly with zero TypeScript or lint errors.
-3. **Live Browser End-to-End Verification:**
-   - Verified 4-trip Demo Gallery, Studio editing, Clean Travel & Dark Neon themes, Outro stats accuracy, and full 720×1280 H.264 `.mp4` exports on both **Autumn in Japan** (`6.1 MB`) and **Patagonia & Andes Explorer** (`5.8 MB`, **`450/450 frames map-verified · 295 tiles cached · 0 blank frames · 55s`**, 0 console errors), visually confirming rendered 3D map tiles across early stops, mid-flight zoom-out legs, and final stops.
+3. **Live Browser 1080p 60 fps Benchmark & End-to-End Verification:**
+   - **Autumn in Japan 2025 (15s · 1080×1920 @ 60 fps · 900 frames · 16.6 MB):**
+     - **Baseline (`single-thread`):** Phase 2 `130.31s` (`6.9 fps`, `144.8 ms/frame`; `map 115.4s / probe 9.2s / overlay 1.5s / encode 0.1s`), `2m 41s` total, `900/900` verified, `0` blank frames.
+     - **Tier 1 (`worker-pipeline`):** Phase 2 `50.81s` (`17.7 fps`, `56.5 ms/frame`; `map 43.8s / probe 1.8s / overlay 0.8s / encode 15.3s` overlapped off-thread), `1m 19s` total, `900/900` verified, `0` blank frames (**2.56× faster Phase 2**).

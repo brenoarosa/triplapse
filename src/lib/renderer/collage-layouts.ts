@@ -2,6 +2,7 @@ import { clamp01, easeInCubic, easeOutBack, lerp } from '@/lib/animation/easing'
 import type { MapThemePalette } from '@/lib/map/styles';
 import type { ActiveCollageState } from '@/types/render';
 
+export type Canvas2DContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type LoadedBitmapMap = Map<string, ImageBitmap | HTMLImageElement>;
 
 /**
@@ -25,7 +26,7 @@ export function computeOverlayScale(width: number, height: number): number {
 }
 
 export function drawRoundedRectPath(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   x: number,
   y: number,
   w: number,
@@ -46,7 +47,7 @@ export function drawRoundedRectPath(
  * Draw an image with `object-fit: cover` framing + optional subtle Ken Burns zoom.
  */
 export function drawImageCover(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   img: ImageBitmap | HTMLImageElement,
   dx: number,
   dy: number,
@@ -188,7 +189,7 @@ function getHeroStripSlots(count: number, x: number, y: number, w: number, h: nu
  * Draw the active Stop Photo Collage popup using the selected CollageLayout.
  */
 export function drawActiveCollage(
-  ctx: CanvasRenderingContext2D,
+  ctx: Canvas2DContext,
   width: number,
   height: number,
   collage: ActiveCollageState,
