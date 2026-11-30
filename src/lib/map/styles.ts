@@ -96,7 +96,7 @@ function buildFallbackOfflineStyle(themeId: MapThemeId): StyleSpecification {
         : '#eef2f6';
   return {
     version: 8,
-    name: `travel-ticks-fallback-${themeId}`,
+    name: `triplapse-fallback-${themeId}`,
     sources: {},
     layers: [
       {
@@ -110,7 +110,7 @@ function buildFallbackOfflineStyle(themeId: MapThemeId): StyleSpecification {
 
 function recolorStyleForDark(base: StyleSpecification): StyleSpecification {
   const style = cloneStyle(base);
-  style.name = 'travel-ticks-dark-modern';
+  style.name = 'triplapse-dark-modern';
   for (const layer of style.layers) {
     const id = layer.id.toLowerCase();
     const paint = (layer.paint ?? {}) as Record<string, unknown>;
@@ -150,7 +150,7 @@ function recolorStyleForDark(base: StyleSpecification): StyleSpecification {
 
 function recolorStyleForVintage(base: StyleSpecification): StyleSpecification {
   const style = cloneStyle(base);
-  style.name = 'travel-ticks-warm-vintage';
+  style.name = 'triplapse-warm-vintage';
   for (const layer of style.layers) {
     const id = layer.id.toLowerCase();
     const paint = (layer.paint ?? {}) as Record<string, unknown>;
@@ -189,7 +189,7 @@ function recolorStyleForVintage(base: StyleSpecification): StyleSpecification {
 }
 
 /**
- * Fetch and transform OpenFreeMap vector styles cleanly in memory for all 3 Travel Ticks themes.
+ * Fetch and transform OpenFreeMap vector styles cleanly in memory for all 3 Triplapse themes.
  * Uses zero paid API keys and works with CORS-clean OpenStreetMap vector tiles.
  */
 export async function loadThemedMapStyle(themeId: MapThemeId): Promise<StyleSpecification> {

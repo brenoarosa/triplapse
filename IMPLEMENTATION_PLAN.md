@@ -1,6 +1,6 @@
-# Travel Ticks — Technical Architecture & Implementation Reference
+# Triplapse — Technical Architecture & Implementation Reference
 
-This document specifies the implemented architecture, data contracts, core algorithms, two-phase rendering pipeline, UI structure, build status, and verification strategy for **Travel Ticks v1**.
+This document specifies the implemented architecture, data contracts, core algorithms, two-phase rendering pipeline, UI structure, build status, and verification strategy for **Triplapse v1**.
 
 For product vision, API feasibility research, and quick-start instructions, see [`README.md`](./README.md).
 
@@ -11,7 +11,7 @@ For product vision, API feasibility research, and quick-start instructions, see 
 1. **Single Deterministic Animation Source of Truth:** A pure function `computeFrameState(project, schedule, timeMs)` drives **both** the interactive studio preview and the WebCodecs MP4 export. What the user previews is frame-for-frame identical to the exported video.
 2. **Photos + Manual Stop/Location Control (Zero External Export Friction):** Stops are auto-clustered directly from photo EXIF GPS or Google Takeout JSON sidecars, and users can freely define stops manually (via the Import Wizard or Studio `+ Add Stop` for photo-free origin/layover/return waypoints), drag/reposition map pins, and click-assign photos that lack EXIF metadata. Google Maps `Timeline.json` import was intentionally removed to keep the user flow simple.
 3. **Pure Basemap WebGL + Perspective-Projected Canvas2D Overlays:** MapLibre GL v5 renders **only** the 3D tilted OpenFreeMap vector basemap (zero dynamic GeoJSON sources). Curved route polylines, glow trails, stop pins, labels, transport icons, photo-collage popups, date HUD, intro/outro cards, and OpenStreetMap attribution are all drawn onto a synchronized Canvas2D layer using `map.project([lng, lat])`. Eliminating per-frame GeoJSON worker updates keeps `map.areTilesLoaded() && map.loaded()` strictly coupled to basemap tile readiness.
-4. **Two-Phase Local Tile Caching (Zero Blank Map Frames):** A custom MapLibre `ttcache://` protocol caches OpenFreeMap TileJSON, `.pbf` vector tiles, and font glyphs in RAM + Browser Cache Storage with retry backoff and `.slice(0)` transfer-safe buffers. Before encoding starts, Phase 1 pre-caches every camera pose along the trajectory; Phase 2 strictly gates every frame on full tile readiness and a 16×16 blank-frame pixel probe inside an in-viewport Live Render Monitor.
+4. **Two-Phase Local Tile Caching (Zero Blank Map Frames):** A custom MapLibre `tlcache://` protocol caches OpenFreeMap TileJSON, `.pbf` vector tiles, and font glyphs in RAM + Browser Cache Storage with retry backoff and `.slice(0)` transfer-safe buffers. Before encoding starts, Phase 1 pre-caches every camera pose along the trajectory; Phase 2 strictly gates every frame on full tile readiness and a 16×16 blank-frame pixel probe inside an in-viewport Live Render Monitor.
 5. **Privacy-First & Memory Discipline:** User photos and EXIF metadata remain strictly inside the browser (`IndexedDB`). Imported photos are downscaled immediately to `≤1200px` working blobs (`≤320px` thumbnails), every `VideoFrame` is explicitly closed (`frame.close()`) in `finally`, and object URLs / `ImageBitmap`s are disposed on cleanup.
 
 ---
@@ -19,7 +19,7 @@ For product vision, API feasibility research, and quick-start instructions, see 
 ## 2. Repository & Directory Structure
 
 ```text
-travel_ticks/
+triplapse/
 ├── README.md
 ├── IMPLEMENTATION_PLAN.md
 ├── next.config.ts                       # Supports optional NEXT_DIST_DIR for isolated builds
@@ -71,7 +71,7 @@ travel_ticks/
 │   │   │   └── trip-assembler.ts        # Unified Photos + Manual Stops TripProject builder
 │   │   ├── map/
 │   │   │   ├── styles.ts                # OpenFreeMap Clean Travel, Dark Neon, Warm Atlas style builders
-│   │   │   └── tile-cache.ts            # ttcache:// MapLibre protocol (RAM + Cache Storage + retry + stats)
+│   │   │   └── tile-cache.ts            # tlcache:// MapLibre protocol (RAM + Cache Storage + retry + stats)
 │   │   ├── animation/
 │   │   │   ├── easing.ts                # Cubic, spring overshoot (easeOutBack), angle lerp helpers
 │   │   │   ├── scheduler.ts             # Segment duration allocation (Auto / 15s / 30s / 60s + short waypoint beats)
@@ -83,7 +83,7 @@ travel_ticks/
 │   │   │   └── capabilities.ts          # WebCodecs H.264 profile probing (High@5.1 / 5.0 / 4.2 / Main / Baseline)
 │   │   ├── storage/
 │   │   │   ├── db.ts                    # IndexedDB wrapper via `idb` (trips & assets stores)
-│   │   │   └── project-io.ts            # Portable `.travelticks.zip` backup export & import
+│   │   │   └── project-io.ts            # Portable `.triplapse.zip` backup export & import
 │   │   └── demo/
 │   │       └── sample-trip.ts           # 4-trip Demo catalog & real EXIF-pipeline loader
 │   ├── store/
@@ -94,7 +94,7 @@ travel_ticks/
 │       ├── import/
 │       │   └── ImportWizard.tsx         # 4-card Demo Gallery, Photo/ZIP dropzone, Manual Stops & Quick Itinerary
 │       └── studio/
-│           ├── StageViewport.tsx        # Synchronized MapLibre GL (ttcache://) + Canvas2D preview + safe zones
+│           ├── StageViewport.tsx        # Synchronized MapLibre GL (tlcache://) + Canvas2D preview + safe zones
 │           ├── PlaybackBar.tsx          # Play/pause, restart, stop-tick scrubber, safe-zone toggle
 │           ├── StopSidebar.tsx          # Reorderable stop cards, photo-free Add Stop drawer, pin picker, unplaced tray
 │           ├── StylePanel.tsx           # Aspect ratio, map themes, duration presets, title/HUD toggles, backup
@@ -303,9 +303,9 @@ export interface ExportDiagnostics {
 
 #### A. OpenFreeMap Themes & Local Tile Cache (`styles.ts`, `tile-cache.ts`)
 - **3 Curated Themes:** **Clean Travel** (`clean-light`, OpenFreeMap `bright`), **Dark Neon** (`dark-modern`, runtime-recolored OpenFreeMap `positron`), and **Warm Atlas** (`warm-vintage`, warm parchment/terracotta recolor), with offline fallback style JSON.
-- **`ttcache://` Custom Protocol (`tile-cache.ts`):**
-  - `transformOpenFreeMapRequest` rewrites OpenFreeMap TileJSON, `.pbf` vector tiles, and `.pbf` font glyphs to `ttcache://` (shared by both Studio preview and MP4 exporter).
-  - Lookup order: in-memory RAM `Map` → deduplicated in-flight promise → persistent Browser Cache Storage API (`travel-ticks-map-tiles-v1`) → `fetch` with exponential backoff retry (`250ms`, `650ms`, `1400ms`).
+- **`tlcache://` Custom Protocol (`tile-cache.ts`):**
+  - `transformOpenFreeMapRequest` rewrites OpenFreeMap TileJSON, `.pbf` vector tiles, and `.pbf` font glyphs to `tlcache://` (shared by both Studio preview and MP4 exporter).
+  - Lookup order: in-memory RAM `Map` → deduplicated in-flight promise → persistent Browser Cache Storage API (`triplapse-map-tiles-v1`) → `fetch` with exponential backoff retry (`250ms`, `650ms`, `1400ms`).
   - Handles empty `204`/`404` ocean `.pbf` tiles cleanly as 0-byte tiles and returns `.slice(0).buffer` so worker transfers never detach cached RAM bytes.
 
 #### B. Projected Canvas2D Overlay Renderer (`canvas-overlay.ts`, `collage-layouts.ts`)
@@ -313,12 +313,12 @@ export interface ExportDiagnostics {
   1. **Projected 3D Curved Routes & Stop Pins:** Densifies curved leg paths (`≤35 km` sub-segments) and projects each vertex through `map.project([lng, lat])` to draw upcoming dashed legs, glowing revealed trails, solid route cores, and z-ordered pulsing stop pins (unvisited → visited → active).
   2. **Deduplicated Stop Labels & Vector Transport Badges:** Suppresses stacked labels on identical round-trip coordinates and draws OS-independent vector paths for airplane (rotated to route heading relative to camera bearing), train, car/bus, ferry, and walk.
   3. **4 Collage Layouts (`collage-layouts.ts`):** `polaroid-stack`, `editorial-grid`, `hero-strip`, `film-strip` — all using `drawImageCover` math for distortion-free mixed aspect-ratio cropping.
-  4. **Date Progress HUD, Intro Title Card, Outro Stats Card & `© OpenStreetMap • Travel Ticks` attribution.**
+  4. **Date Progress HUD, Intro Title Card, Outro Stats Card & `© OpenStreetMap • Triplapse` attribution.**
 
 #### C. Two-Phase Frame-Verified WebCodecs Exporter (`webcodecs-export.ts`, `capabilities.ts`)
 1. **H.264 Probe (`capabilities.ts`):** Probes `avc1.640033` (High@5.1 for 1080p60) → `avc1.640032` → `avc1.64002a` → `avc1.640028` → `avc1.4d002a` → `avc1.4d0028` → `avc1.420028` → `avc1.64001f` → `avc1.42001f` with even pixel dimensions and 1.4× bitrate scaling at 60 fps.
 2. **In-Viewport Export Map + Live Render Monitor (`ExportModal.tsx`):** Mounts the full-resolution (`pixelRatio: 1`) export `MapLibreMap` inside a CSS-scaled visible monitor box inside `ExportModal` (preventing Chromium off-viewport WebGL throttling) with `canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }`, `fadeDuration: 0`, `maxTileCacheSize: 600`, `maxTileCacheZoomLevels: 14`, and `cancelPendingTileRequestsWhileZooming: false`.
-3. **Phase 1 (`caching`):** Steps dense camera waypoints every `300ms` (plus all segment boundaries & integer zoom crossings), strictly awaiting `waitForTilesStrictlyReady` until `ttcache://` has `inFlight === 0` and MapLibre reports `isStyleLoaded() && areTilesLoaded() && loaded()`.
+3. **Phase 1 (`caching`):** Steps dense camera waypoints every `300ms` (plus all segment boundaries & integer zoom crossings), strictly awaiting `waitForTilesStrictlyReady` until `tlcache://` has `inFlight === 0` and MapLibre reports `isStyleLoaded() && areTilesLoaded() && loaded()`.
 4. **Phase 2 (`rendering`):** For each frame `0 .. totalFrames - 1`:
    - Calls `exportMap.jumpTo(...)`, awaits `waitForTilesStrictlyReady` + `waitForFreshWebGLFrame` (`render` + `requestAnimationFrame`).
    - Runs a `<0.1ms` `16×16` pixel probe (`inspectMapCanvasBlankness`) to retry up to 2× if a buffer is transparent or flat while settling.
@@ -329,11 +329,11 @@ export interface ExportDiagnostics {
 
 ## 5. Local Storage & Portable Backups (`src/lib/storage/`)
 
-- **IndexedDB (`travel-ticks-db`, v1 — `db.ts`):**
+- **IndexedDB (`triplapse-db`, v1 — `db.ts`):**
   - `trips` store (`keyPath: 'id'`, index `'by-updated'`): stores `TripProject`.
   - `assets` store (`keyPath: 'id'`, index `'by-trip'`): stores `{ id, tripId, workingBlob, thumbBlob }`.
 - **Auto-save (`studio-store.ts`):** Zustand debounces `saveTrip` writes by `450ms`.
-- **Portable Backups (`project-io.ts`):** Exports and restores `.travelticks.zip` containing `project.json` + all downscaled photo blobs under `photos/`.
+- **Portable Backups (`project-io.ts`):** Exports and restores `.triplapse.zip` containing `project.json` + all downscaled photo blobs under `photos/`.
 
 ---
 
@@ -344,9 +344,9 @@ export interface ExportDiagnostics {
 | **Mock Data Suite** | 4 complete mock trips (Japan, Italy, Patagonia, Rio — 37 EXIF JPEGs, Album/Takeout ZIPs, Quick Itineraries, lossless generator) | ✅ Completed |
 | **Phase 1** | Next.js 15 / TypeScript / Tailwind v4 scaffolding, core types, `IndexedDB` persistence, Zustand store, 4-trip Demo Gallery | ✅ Completed |
 | **Phase 2** | OpenFreeMap 3D vector themes, deterministic animation engine, projected Canvas2D curved routes/pins, 4 collage layouts, HUD & Studio preview | ✅ Completed |
-| **Phase 3** | Option 2 Two-Phase Local Tile Cache (`ttcache://`), strict per-frame tile gate + blank-frame guard, Live Render Monitor, WebCodecs H.264 `.mp4` exporter (30/60 fps) | ✅ Completed |
+| **Phase 3** | Option 2 Two-Phase Local Tile Cache (`tlcache://`), strict per-frame tile gate + blank-frame guard, Live Render Monitor, WebCodecs H.264 `.mp4` exporter (30/60 fps) | ✅ Completed |
 | **Phase 4** | EXIF reader, Album/Takeout ZIP importer, adaptive EXIF stop clustering, burst deduplication, curved route builder, Photon + accent-free offline geocoder | ✅ Completed |
-| **Phase 5** | Streamlined Import Wizard (Photos/ZIP + Manual Stops & Quick Itinerary), Stop-by-Stop Studio Editor (`StopSidebar` with photo-free Start/After/End/Round-trip stops, pin picking, unplaced tray, `StylePanel`, `.travelticks.zip` backup) | ✅ Completed |
+| **Phase 5** | Streamlined Import Wizard (Photos/ZIP + Manual Stops & Quick Itinerary), Stop-by-Stop Studio Editor (`StopSidebar` with photo-free Start/After/End/Round-trip stops, pin picking, unplaced tray, `StylePanel`, `.triplapse.zip` backup) | ✅ Completed |
 | **Phase 6** | Stateless Google Photos Picker OAuth2 PKCE + allowlisted image-streaming proxy (`/api/google-photos/*`) | ⏳ Deferred / Next |
 
 ---
@@ -355,7 +355,7 @@ export interface ExportDiagnostics {
 
 | Risk | Mitigation Implemented |
 |---|---|
-| **Blank/unrendered map frames during MP4 export** | Solved via Option 2: `ttcache://` RAM + Cache Storage pre-pass, projected Canvas2D routes (no GeoJSON worker interference), `maxTileCacheSize: 600`, in-viewport Live Render Monitor, strict `areTilesLoaded() && loaded()` gate, and 16×16 blank-frame retry probe. |
+| **Blank/unrendered map frames during MP4 export** | Solved via Option 2: `tlcache://` RAM + Cache Storage pre-pass, projected Canvas2D routes (no GeoJSON worker interference), `maxTileCacheSize: 600`, in-viewport Live Render Monitor, strict `areTilesLoaded() && loaded()` gate, and 16×16 blank-frame retry probe. |
 | **Photos without EXIF GPS or timestamps** | Never rejected; bucketed via Manual Stops dates when timestamps exist, or routed into the Studio's **Unplaced Photos** tray for one-click manual assignment to any stop. |
 | **WebCodecs H.264 profile compatibility** | Probes High@5.1 → High@5.0 → High@4.2 → High@4.0 → Main → Baseline profiles automatically; offers 720p Fast Export & 30/60 fps presets with clear capability diagnostics. |
 | **Memory exhaustion during 1080p export** | Downscales photos to `≤1200px` on import, closes every `VideoFrame` in `finally`, copies cached tile buffers safely (`.slice(0)`), and throttles when `encodeQueueSize >= 6`. |

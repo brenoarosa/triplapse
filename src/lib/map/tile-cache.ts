@@ -1,7 +1,7 @@
 import maplibregl, { type RequestParameters, type ResourceType } from 'maplibre-gl';
 
-const PROTOCOL_NAME = 'ttcache';
-const CACHE_STORAGE_NAME = 'travel-ticks-map-tiles-v1';
+const PROTOCOL_NAME = 'tlcache';
+const CACHE_STORAGE_NAME = 'triplapse-map-tiles-v1';
 const CACHED_HOST_PREFIX = 'https://tiles.openfreemap.org/';
 
 interface CachedEntry {
@@ -171,7 +171,7 @@ async function resolveCachedEntry(httpsUrl: string, signal?: AbortSignal): Promi
 }
 
 /**
- * Register MapLibre GL's `ttcache://` protocol once per browser session.
+ * Register MapLibre GL's `tlcache://` protocol once per browser session.
  * All returned ArrayBuffers are freshly copied (`.slice(0)`) so transferring them to
  * MapLibre's Web Worker never detaches our cached bytes in RAM.
  */
@@ -180,7 +180,7 @@ export function ensureTileCacheProtocol(): void {
   protocolRegistered = true;
 
   maplibregl.addProtocol(PROTOCOL_NAME, async (params, abortController) => {
-    const httpsUrl = params.url.replace(/^ttcache:\/\//, 'https://');
+    const httpsUrl = params.url.replace(/^tlcache:\/\//, 'https://');
     const entry = await resolveCachedEntry(httpsUrl, abortController.signal);
 
     if (params.type === 'json') {
@@ -211,7 +211,7 @@ export function ensureTileCacheProtocol(): void {
 
 /**
  * MapLibre `transformRequest` callback that routes OpenFreeMap TileJSON, vector tiles,
- * and font glyphs through `ttcache://` while leaving sprite images on native HTTPS decoding.
+ * and font glyphs through `tlcache://` while leaving sprite images on native HTTPS decoding.
  */
 export function transformOpenFreeMapRequest(
   url: string,
@@ -228,7 +228,7 @@ export function transformOpenFreeMapRequest(
 }
 
 /**
- * Wait until all active `ttcache://` network downloads settle (with safety timeout).
+ * Wait until all active `tlcache://` network downloads settle (with safety timeout).
  */
 export async function waitForTileCacheIdle(timeoutMs = 10_000): Promise<void> {
   const start = performance.now();

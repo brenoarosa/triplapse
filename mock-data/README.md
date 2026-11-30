@@ -1,4 +1,4 @@
-# Travel Ticks — Multi-Trip Mock Validation Dataset (4 Example Trips)
+# Triplapse — Multi-Trip Mock Validation Dataset (4 Example Trips)
 
 This directory contains **4 complete, geographically diverse example trips** (37 scenic smartphone-style JPEGs with authentic EXIF 2.3 headers, Album ZIPs, Takeout sidecar ZIPs, GPS-stripped sets, and Quick Itinerary files) designed to validate every core v1 photo-import and manual-editing workflow.
 

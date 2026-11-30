@@ -37,7 +37,7 @@ export function StylePanel() {
       const a = document.createElement('a');
       const slug = project.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'trip';
       a.href = url;
-      a.download = `${slug}.travelticks.zip`;
+      a.download = `${slug}.triplapse.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } finally {

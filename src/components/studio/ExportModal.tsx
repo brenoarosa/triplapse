@@ -159,7 +159,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
       project.title
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'travel-ticks-trip';
+        .replace(/^-|-$/g, '') || 'triplapse-trip';
     const a = document.createElement('a');
     a.href = mp4Url;
     a.download = `${slug}-${project.settings.aspectRatio.replace(':', 'x')}-${quality}-${fps}fps.mp4`;

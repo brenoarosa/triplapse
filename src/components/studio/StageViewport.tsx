@@ -80,7 +80,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     return () => ro.disconnect();
   }, [project?.settings.aspectRatio]);
 
-  // Initialize MapLibre GL map once (wired into shared `ttcache://` tile cache)
+  // Initialize MapLibre GL map once (wired into shared `tlcache://` tile cache)
   useEffect(() => {
     if (!mapContainerRef.current || !project || !schedule || mapRef.current) return;
 

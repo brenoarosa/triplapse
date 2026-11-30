@@ -519,7 +519,7 @@ function drawAttribution(
   palette: MapThemePalette
 ): void {
   const s = computeOverlayScale(width, height);
-  const text = '© OpenStreetMap  •  Travel Ticks';
+  const text = '© OpenStreetMap  •  Triplapse';
   ctx.save();
   ctx.font = `600 ${Math.round(17 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
   const tw = ctx.measureText(text).width;

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Travel Ticks — Multi-Trip Deterministic Mock Dataset Generator (4 Example Trips)
+Triplapse — Multi-Trip Deterministic Mock Dataset Generator (4 Example Trips)
 
 Generates 4 rich, geographically diverse example trips with real binary EXIF 2.3 headers,
 Album ZIPs, Takeout sidecar ZIPs, GPS-stripped sets, Quick Itinerary texts, and

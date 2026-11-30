@@ -4,7 +4,7 @@ import type { TripProject } from '@/types/trip';
 import { getAllTripAssets, saveAssetBlob, saveTrip } from './db';
 
 /**
- * Export a TripProject + all downscaled photo blobs into a portable `.travelticks.zip` backup file.
+ * Export a TripProject + all downscaled photo blobs into a portable `.triplapse.zip` backup file.
  */
 export async function exportTripBackupZip(trip: TripProject): Promise<Blob> {
   const zip = new JSZip();
@@ -21,7 +21,7 @@ export async function exportTripBackupZip(trip: TripProject): Promise<Blob> {
 }
 
 /**
- * Import a `.travelticks.zip` backup file into IndexedDB under a fresh unique trip ID.
+ * Import a `.triplapse.zip` backup file into IndexedDB under a fresh unique trip ID.
  */
 export async function importTripBackupZip(file: File | Blob): Promise<TripProject> {
   const zip = await JSZip.loadAsync(file);
@@ -32,7 +32,7 @@ export async function importTripBackupZip(file: File | Blob): Promise<TripProjec
 
   const parsed = JSON.parse(await projectFile.async('text')) as TripProject;
   if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.stops)) {
-    throw new Error('Unsupported or corrupted Travel Ticks backup schema');
+    throw new Error('Unsupported or corrupted Triplapse backup schema');
   }
 
   const newTripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

@@ -53,7 +53,7 @@ export default function HomePage() {
           </div>
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight text-white">
-              Travel Ticks
+              Triplapse
             </h1>
             <p className="text-xs text-slate-400">
               3D map itinerary &amp; photo collage short-video studio

@@ -8,7 +8,7 @@ export interface StoredAssetRecord {
   thumbBlob: Blob;
 }
 
-interface TravelTicksDB extends DBSchema {
+interface TriplapseDB extends DBSchema {
   trips: {
     key: string;
     value: TripProject;
@@ -21,17 +21,17 @@ interface TravelTicksDB extends DBSchema {
   };
 }
 
-const DB_NAME = 'travel-ticks-db';
+const DB_NAME = 'triplapse-db';
 const DB_VERSION = 1;
 
-let dbPromise: Promise<IDBPDatabase<TravelTicksDB>> | null = null;
+let dbPromise: Promise<IDBPDatabase<TriplapseDB>> | null = null;
 
-function getDb(): Promise<IDBPDatabase<TravelTicksDB>> {
+function getDb(): Promise<IDBPDatabase<TriplapseDB>> {
   if (typeof indexedDB === 'undefined') {
     return Promise.reject(new Error('IndexedDB is unavailable in this environment'));
   }
   if (!dbPromise) {
-    dbPromise = openDB<TravelTicksDB>(DB_NAME, DB_VERSION, {
+    dbPromise = openDB<TriplapseDB>(DB_NAME, DB_VERSION, {
       upgrade(db) {
         if (!db.objectStoreNames.contains('trips')) {
           const tripStore = db.createObjectStore('trips', { keyPath: 'id' });

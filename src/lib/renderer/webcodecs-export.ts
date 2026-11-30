@@ -70,7 +70,7 @@ async function waitForFreshWebGLFrame(map: MapLibreMap, timeoutMs = 1000): Promi
 }
 
 /**
- * Strict tile readiness gate: waits until `ttcache://` has zero in-flight fetches AND
+ * Strict tile readiness gate: waits until `tlcache://` has zero in-flight fetches AND
  * MapLibre confirms `isStyleLoaded() && areTilesLoaded() && loaded()`.
  * Because dynamic routes are drawn on Canvas2D (zero GeoJSON sources on MapLibre),
  * `areTilesLoaded()` strictly reflects OpenFreeMap basemap vector tiles.
@@ -221,7 +221,7 @@ export interface ExportTripVideoOptions {
 
 /**
  * Option 2 Deterministic Client-Side H.264 MP4 Exporter:
- *  Phase 1 — Dense camera-path tile pre-caching via `ttcache://` (RAM + Cache Storage + retries)
+ *  Phase 1 — Dense camera-path tile pre-caching via `tlcache://` (RAM + Cache Storage + retries)
  *  Phase 2 — Strict per-frame tile readiness gate (`areTilesLoaded() && loaded()`) + blank-frame
  *            pixel guard + projected Canvas2D routes/collages + WebCodecs H.264 + mp4-muxer.
  */
