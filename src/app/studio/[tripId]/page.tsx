@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Compass, Film, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { ExportModal } from '@/components/studio/ExportModal';
 import { PlaybackBar } from '@/components/studio/PlaybackBar';
 import { StageViewport } from '@/components/studio/StageViewport';
@@ -85,8 +86,8 @@ export default function StudioPage() {
 
   if (loading) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-[#090d16] text-slate-300">
-        <Loader2 className="h-7 w-7 animate-spin text-rose-400" />
+      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-page text-ink-secondary">
+        <Loader2 className="h-7 w-7 animate-spin text-accent-text" />
         <p className="text-sm">Opening trip studio…</p>
       </div>
     );
@@ -94,16 +95,16 @@ export default function StudioPage() {
 
   if (notFound || !project) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-[#090d16] p-6 text-center">
-        <Compass className="h-10 w-10 text-slate-600" />
-        <h1 className="font-display text-xl font-bold text-white">Trip not found</h1>
-        <p className="max-w-sm text-sm text-slate-400">
+      <div className="flex h-screen flex-col items-center justify-center gap-4 bg-page p-6 text-center">
+        <Compass className="h-10 w-10 text-ink-faint" />
+        <h1 className="font-display text-xl font-bold text-ink">Trip not found</h1>
+        <p className="max-w-sm text-sm text-ink-muted">
           This trip isn&apos;t saved in this browser&apos;s local storage. Create a new trip or load
           our demo from the home screen.
         </p>
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-400"
+          className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Home
@@ -113,25 +114,25 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#090d16]">
+    <div className="flex h-screen flex-col overflow-hidden bg-page">
       {/* Studio Top Bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-800/90 bg-slate-950/95 px-4">
+      <header className="theme-panel flex h-14 shrink-0 items-center justify-between border-b border-border-subtle px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-600 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
             title="All Trips"
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate font-display text-sm font-bold text-white">{project.title}</h1>
-            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+            <h1 className="truncate font-display text-sm font-bold text-ink">{project.title}</h1>
+            <div className="flex items-center gap-2 text-[11px] text-ink-faint">
               <span>
                 {project.stops.length} stops · {project.photos.length} photos
               </span>
               <span>•</span>
-              <span className="inline-flex items-center gap-1 text-emerald-400/90">
+              <span className="inline-flex items-center gap-1 text-success-text">
                 {saveStatus === 'saving' ? (
                   'Saving…'
                 ) : (
@@ -144,17 +145,20 @@ export default function StudioPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setPlaying(false);
-            setExportOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-4 py-2 font-display text-xs font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110"
-        >
-          <Film className="h-4 w-4" />
-          Export MP4
-        </button>
+        <div className="flex items-center gap-2.5">
+          <ThemeSwitcher />
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              setExportOpen(true);
+            }}
+            className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
+          >
+            <Film className="h-4 w-4" />
+            Export MP4
+          </button>
+        </div>
       </header>
 
       {/* Main 3-Pane Studio Workspace */}

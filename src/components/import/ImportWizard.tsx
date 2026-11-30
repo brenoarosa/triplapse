@@ -294,17 +294,17 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   return (
     <div className="space-y-6">
       {/* 4 Example Demo Trips Gallery & Backup Bar */}
-      <div className="space-y-3 rounded-2xl border border-rose-500/25 bg-gradient-to-br from-rose-500/10 via-slate-900/90 to-sky-500/10 p-4">
+      <div className="theme-banner space-y-3 rounded-2xl border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <div className="font-display text-sm font-semibold text-white">
+              <div className="font-display text-sm font-semibold text-ink">
                 Instant Example Trips (4 Ready-to-Play Demos)
               </div>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-ink-muted">
                 Click any mock trip to run our real EXIF photo-clustering pipeline and jump straight
                 into the 3D Studio.
               </p>
@@ -315,7 +315,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             type="button"
             disabled={Boolean(busyMessage)}
             onClick={() => backupInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
           >
             <FileArchive className="h-3.5 w-3.5" />
             Import Backup (.zip)
@@ -336,30 +336,30 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
               type="button"
               disabled={Boolean(busyMessage)}
               onClick={() => handleTryDemoTrip(demo.slug)}
-              className="group relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950/90 text-left transition hover:border-rose-400/70 hover:shadow-lg hover:shadow-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="group relative overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated text-left transition hover:border-accent-border hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <div className="relative h-28 w-full overflow-hidden bg-slate-900">
+              <div className="relative h-28 w-full overflow-hidden bg-surface-subtle">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={getDemoCoverUrl(demo)}
                   alt={demo.title}
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
-                <span className="absolute left-2 top-2 rounded-full bg-slate-950/75 px-2 py-0.5 font-mono text-[10px] font-medium text-slate-200 backdrop-blur">
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur">
                   {demo.badge}
                 </span>
-                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white opacity-90 shadow transition group-hover:bg-rose-400">
+                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg opacity-95 shadow transition group-hover:bg-accent-hover">
                   <Compass className="h-3 w-3" />
                   Launch
                 </span>
               </div>
               <div className="p-2.5">
-                <div className="truncate font-display text-xs font-bold text-white">
+                <div className="truncate font-display text-xs font-bold text-ink">
                   {demo.title}
                 </div>
-                <div className="mt-0.5 truncate text-[11px] text-slate-400">{demo.tagline}</div>
-                <div className="mt-1 font-mono text-[10px] text-slate-500">{demo.dateLabel}</div>
+                <div className="mt-0.5 truncate text-[11px] text-ink-muted">{demo.tagline}</div>
+                <div className="mt-1 font-mono text-[10px] text-ink-faint">{demo.dateLabel}</div>
               </div>
             </button>
           ))}
@@ -369,15 +369,15 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       {/* Main 2-Column Ingestion Grid */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* Card 1: Photos / Album ZIP / Takeout ZIP */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-white">
-                <ImagePlus className="h-4 w-4 text-rose-400" />
+              <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
+                <ImagePlus className="h-4 w-4 text-accent-text" />
                 1. Trip Photos or Album ZIP
               </span>
               {stagedPhotos.length > 0 && (
-                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-emerald-300">
+                <span className="rounded-full bg-success-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-success-text">
                   {stagedPhotos.length} loaded ({gpsPhotoCount} GPS)
                 </span>
               )}
@@ -390,13 +390,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 handlePhotoOrZipFiles(e.dataTransfer.files);
               }}
               onClick={() => photoInputRef.current?.click()}
-              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-950/60 px-4 py-9 text-center transition hover:border-rose-500/60 hover:bg-slate-900/80"
+              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle px-4 py-9 text-center transition hover:border-accent-border hover:bg-surface-hover"
             >
-              <Upload className="mb-2 h-7 w-7 text-slate-400 transition group-hover:text-rose-400" />
-              <p className="text-sm font-medium text-slate-200">
+              <Upload className="mb-2 h-7 w-7 text-ink-muted transition group-hover:text-accent-text" />
+              <p className="text-sm font-medium text-ink">
                 Drop photos, Album ZIP, or Takeout ZIP
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-ink-faint">
                 Reads EXIF GPS &amp; timestamps or Takeout JSON sidecars locally. Photos without GPS
                 can be assigned to any stop in the Studio.
               </p>
@@ -412,12 +412,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           </div>
 
           {photoStatus && (
-            <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-              <span className="flex items-center gap-1.5 text-emerald-300">
+            <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
+              <span className="flex items-center gap-1.5 text-success-text">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {photoStatus}
                 {stagedPhotos.length > 0 && gpsPhotoCount === 0 && (
-                  <span className="text-amber-300"> — add stops on the right to place them</span>
+                  <span className="text-warn-text"> — add stops on the right to place them</span>
                 )}
               </span>
               <button
@@ -426,7 +426,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   setStagedPhotos([]);
                   setPhotoStatus(null);
                 }}
-                className="text-slate-500 hover:text-rose-400"
+                className="text-ink-faint hover:text-accent-text"
               >
                 Clear
               </button>
@@ -435,16 +435,16 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         </div>
 
         {/* Card 2: Manual Stops & Quick Itinerary Builder */}
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-5">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-white">
-                <Calendar className="h-4 w-4 text-amber-400" />
+              <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
+                <Calendar className="h-4 w-4 text-warn-text" />
                 2. Manual Stops &amp; Itinerary{' '}
-                <span className="font-sans text-xs font-normal text-slate-500">(optional)</span>
+                <span className="font-sans text-xs font-normal text-ink-faint">(optional)</span>
               </span>
               {quickStops.length > 0 && (
-                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-amber-300">
+                <span className="rounded-full bg-warn-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-warn-text">
                   {quickStops.length} stop{quickStops.length === 1 ? '' : 's'}
                 </span>
               )}
@@ -478,10 +478,10 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 {quickStops.map((qs, idx) => (
                   <div
                     key={qs.id}
-                    className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-xs"
+                    className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-subtle px-2.5 py-1.5 text-xs"
                   >
-                    <span className="font-mono text-slate-500">{idx + 1}.</span>
-                    <span className="font-medium text-slate-100">{qs.name}</span>
+                    <span className="font-mono text-ink-faint">{idx + 1}.</span>
+                    <span className="font-medium text-ink">{qs.name}</span>
                     <input
                       type="date"
                       value={qs.startDateIso}
@@ -492,9 +492,9 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                           )
                         )
                       }
-                      className="ml-auto rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
+                      className="ml-auto rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
                     />
-                    <span className="text-slate-500">–</span>
+                    <span className="text-ink-faint">–</span>
                     <input
                       type="date"
                       value={qs.endDateIso}
@@ -505,14 +505,14 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                           )
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[11px] text-slate-200"
+                      className="rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
                     />
                     <button
                       type="button"
                       onClick={() =>
                         setQuickStops((prev) => prev.filter((row) => row.id !== qs.id))
                       }
-                      className="text-slate-500 hover:text-rose-400"
+                      className="text-ink-faint hover:text-accent-text"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -522,7 +522,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             )}
 
             <div className="space-y-1.5 pt-1">
-              <label className="text-[11px] text-slate-500">
+              <label className="text-[11px] text-ink-faint">
                 Or paste a quick itinerary (useful when photos have no GPS):
               </label>
               <div className="flex gap-2">
@@ -531,13 +531,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
                   placeholder={'Oct 10-12 Tokyo\nOct 13-14 Hakone (train)'}
-                  className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/90 p-2 font-mono text-[11px] text-slate-100 placeholder-slate-600 outline-none focus:border-amber-500/70"
+                  className="flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
                 />
                 <button
                   type="button"
                   disabled={parsingQuick || !quickText.trim()}
                   onClick={handleParseQuickText}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-500/20 px-3 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/30 disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-warn-border bg-warn-soft px-3 text-xs font-semibold text-warn-text transition hover:brightness-110 disabled:opacity-40"
                 >
                   {parsingQuick ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Parse
@@ -546,7 +546,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             </div>
           </div>
 
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-ink-faint">
             Leave empty to auto-cluster stops from photo EXIF GPS. You can also add photo-free
             stops or move map pins anytime inside the Studio.
           </p>
@@ -554,20 +554,20 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       </div>
 
       {/* Title & Primary Generate CTA */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:flex-row sm:items-center">
         <input
           type="text"
           value={tripTitle}
           onChange={(e) => setTripTitle(e.target.value)}
           placeholder="Optional trip title (e.g. Autumn in Japan 2025)…"
-          className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-rose-500/70"
+          className="flex-1 rounded-xl border border-border-strong bg-surface-subtle px-3.5 py-2.5 text-sm text-ink placeholder-ink-faint outline-none focus:border-accent-border"
         />
 
         <button
           type="button"
           disabled={!canGenerate || Boolean(busyMessage)}
           onClick={handleGenerateTrip}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-6 py-2.5 font-display text-sm font-semibold text-white shadow-lg shadow-rose-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+          className="theme-cta-shadow inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-6 py-2.5 font-display text-sm font-semibold text-accent-fg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {busyMessage ? (
             <>
@@ -584,8 +584,8 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       </div>
 
       {errorMsg && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs text-rose-200">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft p-3.5 text-xs text-danger-text">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" />
           <span>{errorMsg}</span>
         </div>
       )}

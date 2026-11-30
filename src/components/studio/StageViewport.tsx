@@ -265,16 +265,16 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
   return (
     <div
       ref={stageRef}
-      className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#060910]"
+      className="relative flex flex-1 items-center justify-center overflow-hidden bg-stage"
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.08),transparent_65%)]" />
+      <div className="theme-stage-glow pointer-events-none absolute inset-0" />
 
       <div
         style={{ width: stageSize.width, height: stageSize.height }}
-        className={`relative overflow-hidden rounded-2xl border shadow-[0_24px_80px_rgba(0,0,0,0.65)] transition-all ${
+        className={`theme-stage-frame relative overflow-hidden rounded-2xl border transition-all ${
           isPinPickingMode
-            ? 'cursor-crosshair border-rose-400 ring-2 ring-rose-500/40'
-            : 'border-slate-700/80'
+            ? 'cursor-crosshair border-accent ring-2 ring-accent-soft'
+            : 'border-border-strong'
         }`}
       >
         <div ref={mapContainerRef} className="h-full w-full" />
@@ -290,7 +290,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
             <div className="absolute inset-x-0 top-0 h-[10%] border-b border-dashed border-amber-400/60 bg-amber-500/10" />
             <div className="absolute bottom-[16%] right-0 top-[46%] w-[15%] border-l border-dashed border-amber-400/60 bg-amber-500/10" />
             <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-amber-400/60 bg-amber-500/10">
-              <span className="absolute bottom-2 right-2 rounded bg-slate-950/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+              <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
                 Reels / TikTok UI Zone
               </span>
             </div>
@@ -298,14 +298,14 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         )}
 
         {isPinPickingMode && (
-          <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg">
+          <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg shadow-lg">
             <Crosshair className="h-3.5 w-3.5" />
             Click anywhere on the map to move this stop pin
           </div>
         )}
 
         {mapLoading && (
-          <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full bg-slate-950/75 px-2.5 py-1 font-mono text-[10px] text-slate-300 backdrop-blur">
+          <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur">
             Loading vector tiles…
           </div>
         )}

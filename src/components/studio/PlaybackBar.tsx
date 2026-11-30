@@ -45,7 +45,7 @@ export function PlaybackBar() {
     });
 
   return (
-    <div className="border-t border-slate-800/90 bg-slate-950/90 px-4 py-3">
+    <div className="theme-panel border-t border-border-subtle px-4 py-3">
       <div className="mx-auto flex max-w-2xl items-center gap-3">
         <button
           type="button"
@@ -58,7 +58,7 @@ export function PlaybackBar() {
             }
           }}
           aria-label={isPlaying ? 'Pause' : 'Play'}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white shadow-md shadow-rose-500/25 transition hover:bg-rose-400"
+          className="theme-cta-shadow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition hover:bg-accent-hover"
         >
           {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
@@ -70,21 +70,21 @@ export function PlaybackBar() {
             setPlaying(true);
           }}
           title="Restart preview"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-600 hover:text-white"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
 
-        <span className="w-24 shrink-0 font-mono text-xs text-slate-300">
+        <span className="w-24 shrink-0 font-mono text-xs text-ink-secondary">
           {formatTime(currentTimeMs)} / {formatTime(total)}
         </span>
 
         {/* Interactive Scrubber with Stop Tick Markers */}
         <div className="relative flex flex-1 items-center py-2">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div className="theme-scrubber-track h-1.5 w-full overflow-hidden rounded-full">
             <div
               style={{ width: `${pct}%` }}
-              className="h-full rounded-full bg-gradient-to-r from-rose-500 to-orange-400"
+              className="h-full rounded-full bg-gradient-to-r from-accent to-accent-end"
             />
           </div>
 
@@ -95,7 +95,7 @@ export function PlaybackBar() {
               title={`Jump to ${tick.name}`}
               onClick={() => jumpToStop(tick.stopId)}
               style={{ left: `${tick.leftPct}%` }}
-              className="absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 bg-white transition hover:scale-125 hover:bg-rose-400"
+              className="theme-scrubber-dot absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition hover:scale-125 hover:bg-accent"
             />
           ))}
 
@@ -121,8 +121,8 @@ export function PlaybackBar() {
             title="Toggle Reels / TikTok UI safe-zone overlay"
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               showSafeZones
-                ? 'border-amber-400/70 bg-amber-500/15 text-amber-300'
-                : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                ? 'border-warn-border bg-warn-soft text-warn-text'
+                : 'border-border-subtle bg-surface-elevated text-ink-muted hover:text-ink'
             }`}
           >
             <Eye className="h-3.5 w-3.5" />

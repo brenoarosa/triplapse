@@ -62,22 +62,22 @@ export function PlaceSearchInput({
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
       <div className="relative flex items-center">
-        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
+        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-ink-muted" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder={placeholder}
-          className="w-full rounded-xl border border-slate-700/80 bg-slate-900/90 py-2 pl-9 pr-8 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-rose-500/70 focus:ring-2 focus:ring-rose-500/20"
+          className="w-full rounded-xl border border-border-strong bg-surface-subtle py-2 pl-9 pr-8 text-sm text-ink placeholder-ink-faint outline-none transition focus:border-accent-border focus:ring-2 focus:ring-accent-soft"
         />
         {loading && (
-          <Loader2 className="absolute right-2.5 h-4 w-4 animate-spin text-slate-400" />
+          <Loader2 className="absolute right-2.5 h-4 w-4 animate-spin text-ink-muted" />
         )}
       </div>
 
       {open && results.length > 0 && (
-        <ul className="absolute z-50 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-slate-700 bg-slate-900/95 p-1 shadow-2xl backdrop-blur">
+        <ul className="absolute z-50 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-border-strong bg-surface-elevated p-1 shadow-2xl backdrop-blur">
           {results.map((place, idx) => (
             <li key={`${place.name}-${place.location.lat}-${idx}`}>
               <button
@@ -88,13 +88,13 @@ export function PlaceSearchInput({
                   setResults([]);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-slate-800"
+                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition hover:bg-surface-hover"
               >
-                <MapPin className="h-4 w-4 shrink-0 text-rose-400" />
+                <MapPin className="h-4 w-4 shrink-0 text-accent-text" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-slate-100">{place.name}</div>
+                  <div className="truncate font-medium text-ink">{place.name}</div>
                   {place.region && (
-                    <div className="truncate text-xs text-slate-400">{place.region}</div>
+                    <div className="truncate text-xs text-ink-muted">{place.region}</div>
                   )}
                 </div>
               </button>

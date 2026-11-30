@@ -175,16 +175,16 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-2xl">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
               <Film className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-white">Export Silent MP4 Video</h3>
-              <p className="text-[11px] text-slate-400">
+              <h3 className="font-display text-sm font-bold text-ink">Export Silent MP4 Video</h3>
+              <p className="text-[11px] text-ink-muted">
                 Two-phase local tile cache + strict frame-verified WebCodecs H.264
               </p>
             </div>
@@ -193,7 +193,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-900 hover:text-white"
+            className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-hover hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -216,19 +216,19 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       onClick={() => setQuality(q)}
                       className={`rounded-xl border p-3 text-left transition ${
                         active
-                          ? 'border-rose-500 bg-rose-500/15 text-white'
-                          : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
+                          ? 'border-accent bg-accent-soft text-ink'
+                          : 'border-border-subtle bg-surface text-ink-secondary hover:border-border-hover'
                       } disabled:opacity-50`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-display text-sm font-bold">{q}</span>
                         {q === '1080p' && (
-                          <span className="rounded bg-rose-500/25 px-1.5 py-0.5 font-mono text-[10px] text-rose-200">
+                          <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] text-accent-text">
                             Recommended
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-slate-400">{s.label}</div>
+                      <div className="mt-1 font-mono text-[11px] text-ink-muted">{s.label}</div>
                     </button>
                   );
                 })}
@@ -251,45 +251,45 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       onClick={() => setFps(opt.val)}
                       className={`rounded-xl border px-3 py-2 text-left transition ${
                         active
-                          ? 'border-sky-400/80 bg-sky-500/15 text-white'
-                          : 'border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700'
+                          ? 'border-info-border bg-info-soft text-ink'
+                          : 'border-border-subtle bg-surface text-ink-secondary hover:border-border-hover'
                       } disabled:opacity-50`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-mono text-xs font-bold">{opt.label}</span>
                         {opt.val === 60 && (
-                          <span className="rounded bg-sky-500/20 px-1.5 py-0.5 font-mono text-[10px] text-sky-200">
+                          <span className="rounded bg-info-soft px-1.5 py-0.5 font-mono text-[10px] text-info-text">
                             Smooth
                           </span>
                         )}
                       </div>
-                      <div className="mt-0.5 text-[10px] text-slate-400">{opt.sub}</div>
+                      <div className="mt-0.5 text-[10px] text-ink-muted">{opt.sub}</div>
                     </button>
                   );
                 })}
               </div>
 
               {/* Specs Strip */}
-              <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/50 px-3.5 py-2.5 font-mono text-xs text-slate-300">
+              <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-mono text-xs text-ink-secondary">
                 <span>Duration: {formatDurationSec(schedule.totalDurationMs)}</span>
                 <span>{fps} fps H.264</span>
                 <span>Est. ~{estMb} MB</span>
               </div>
 
               {capability && !capability.supported && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <div className="flex items-start gap-2.5 rounded-xl border border-warn-border bg-warn-soft p-3 text-xs text-warn-text">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-text" />
                   <span>{capability.reason}</span>
                 </div>
               )}
 
               {/* In-Viewport Live Render Monitor + Progress Bar */}
               {progress && isRunning && (
-                <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
+                <div className="space-y-3 rounded-xl border border-border-subtle bg-surface p-3.5">
                   <div className="flex items-center justify-center">
                     <div
                       style={{ width: monitorDims.w, height: monitorDims.h }}
-                      className="relative overflow-hidden rounded-xl border border-slate-700/90 bg-slate-950 shadow-inner"
+                      className="relative overflow-hidden rounded-xl border border-border-strong bg-stage shadow-inner"
                     >
                       {/* Live in-viewport WebGL MapLibre host (prevents off-screen browser throttling) */}
                       <div
@@ -308,7 +308,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                             : 'opacity-0'
                         }`}
                       />
-                      <span className="absolute left-2 top-2 rounded-full bg-slate-950/80 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-rose-300 backdrop-blur">
+                      <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur">
                         {progress.phase === 'caching' ? 'Phase 1 · Caching Tiles' : 'Phase 2 · Encoding'}
                       </span>
                     </div>
@@ -316,27 +316,27 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-2 font-medium text-white">
+                      <span className="flex items-center gap-2 font-medium text-ink">
                         {progress.phase === 'caching' ? (
-                          <Database className="h-3.5 w-3.5 animate-pulse text-sky-400" />
+                          <Database className="h-3.5 w-3.5 animate-pulse text-info-text" />
                         ) : (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-400" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-text" />
                         )}
                         {progress.message}
                       </span>
-                      <span className="font-mono text-rose-300">{progress.percent}%</span>
+                      <span className="font-mono text-accent-text">{progress.percent}%</span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className="theme-scrubber-track h-2 w-full overflow-hidden rounded-full">
                       <div
                         style={{ width: `${progress.percent}%` }}
                         className={`h-full rounded-full transition-all duration-150 ${
                           progress.phase === 'caching'
                             ? 'bg-gradient-to-r from-sky-500 to-cyan-400'
-                            : 'bg-gradient-to-r from-rose-500 to-orange-400'
+                            : 'bg-gradient-to-r from-accent to-accent-end'
                         }`}
                       />
                     </div>
-                    <div className="flex justify-between font-mono text-[11px] text-slate-500">
+                    <div className="flex justify-between font-mono text-[11px] text-ink-faint">
                       <span>Elapsed: {formatDurationSec(progress.elapsedMs)}</span>
                       <span>
                         {progress.tilesCached !== undefined
@@ -352,7 +352,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
               )}
 
               {errorMsg && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
+                <div className="rounded-xl border border-danger-border bg-danger-soft p-3 text-xs text-danger-text">
                   {errorMsg}
                 </div>
               )}
@@ -363,7 +363,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                   <button
                     type="button"
                     onClick={() => abortRef.current?.abort()}
-                    className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                    className="rounded-xl border border-border-strong bg-surface-subtle px-4 py-2 text-xs font-medium text-ink-secondary hover:bg-surface-hover"
                   >
                     Cancel Render
                   </button>
@@ -372,7 +372,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                     <button
                       type="button"
                       onClick={handleClose}
-                      className="rounded-xl border border-slate-800 px-4 py-2 text-xs font-medium text-slate-400 hover:text-white"
+                      className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                     >
                       Close
                     </button>
@@ -380,7 +380,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       type="button"
                       disabled={capability !== null && !capability.supported}
                       onClick={handleStartExport}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-rose-500 to-orange-500 px-5 py-2 font-display text-xs font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:brightness-110 disabled:opacity-40"
+                      className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-5 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110 disabled:opacity-40"
                     >
                       <Film className="h-4 w-4" />
                       Render {quality} · {fps}fps MP4
@@ -392,10 +392,10 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
           ) : (
             /* Completed Video Review & Verification Summary */
             <div className="space-y-4">
-              <div className="space-y-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+              <div className="space-y-1.5 rounded-xl border border-success-border bg-success-soft px-3.5 py-2.5 text-xs text-success-text">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    <CheckCircle2 className="h-4 w-4 text-success-text" />
                     MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height} · {fps}fps)
                   </span>
                   <button
@@ -406,14 +406,14 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       setDiagnostics(null);
                       setProgress(null);
                     }}
-                    className="text-emerald-300 underline hover:text-white"
+                    className="text-success-text underline hover:opacity-80"
                   >
                     Render again
                   </button>
                 </div>
 
                 {diagnostics && (
-                  <div className="space-y-1 font-mono text-[10px] text-emerald-300/90">
+                  <div className="space-y-1 font-mono text-[10px] text-success-text opacity-90">
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="inline-flex items-center gap-1">
                         <ShieldCheck className="h-3 w-3" />
@@ -425,7 +425,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                     </div>
                     <div
                       data-testid="export-benchmark-stats"
-                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-emerald-200/80"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-success-text opacity-80"
                     >
                       <span>{diagnostics.pipelineMode}</span>
                       <span>· Render+Encode: {(diagnostics.renderEncodeMs / 1000).toFixed(2)}s</span>
@@ -442,7 +442,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 )}
               </div>
 
-              <div className="flex justify-center overflow-hidden rounded-xl border border-slate-800 bg-black">
+              <div className="flex justify-center overflow-hidden rounded-xl border border-border-subtle bg-black">
                 <video src={mp4Url} controls playsInline loop className="max-h-80 w-auto" />
               </div>
 
@@ -450,14 +450,14 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 <button
                   type="button"
                   onClick={handleClose}
-                  className="rounded-xl border border-slate-800 px-4 py-2 text-xs font-medium text-slate-400 hover:text-white"
+                  className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                 >
                   Back to Studio
                 </button>
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 font-display text-xs font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400"
+                  className="inline-flex items-center gap-2 rounded-xl bg-success px-5 py-2 font-display text-xs font-semibold text-success-fg shadow-lg transition hover:brightness-110"
                 >
                   <Download className="h-4 w-4" />
                   Download .mp4

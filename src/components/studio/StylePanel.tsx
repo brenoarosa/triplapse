@@ -46,16 +46,16 @@ export function StylePanel() {
   }
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-slate-800/90 bg-slate-950/80 lg:w-72 xl:w-80">
-      <div className="border-b border-slate-800/80 px-4 py-3">
-        <h2 className="font-display text-sm font-semibold text-white">Style &amp; Format</h2>
-        <p className="text-[11px] text-slate-500">Map theme, pacing, titles &amp; layout</p>
+    <aside className="theme-panel flex h-full w-full flex-col border-l border-border-subtle lg:w-72 xl:w-80">
+      <div className="border-b border-border-subtle px-4 py-3">
+        <h2 className="font-display text-sm font-semibold text-ink">Style &amp; Format</h2>
+        <p className="text-[11px] text-ink-faint">Map theme, pacing, titles &amp; layout</p>
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs">
         {/* Aspect Ratio */}
         <div>
-          <label className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <label className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             Video Aspect Ratio
           </label>
           <div className="grid grid-cols-3 gap-1.5">
@@ -68,13 +68,13 @@ export function StylePanel() {
                   onClick={() => updateSettings({ aspectRatio: id })}
                   className={`flex flex-col items-center rounded-xl border px-2 py-2.5 transition ${
                     active
-                      ? 'border-rose-500 bg-rose-500/15 text-white'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      ? 'border-accent bg-accent-soft text-ink'
+                      : 'border-border-subtle bg-surface text-ink-muted hover:border-border-hover hover:text-ink'
                   }`}
                 >
                   <Icon className="mb-1 h-4 w-4" />
                   <span className="font-mono text-xs font-semibold">{label}</span>
-                  <span className="text-[10px] opacity-70">{sub}</span>
+                  <span className="text-[10px] opacity-75">{sub}</span>
                 </button>
               );
             })}
@@ -83,7 +83,7 @@ export function StylePanel() {
 
         {/* Map Theme */}
         <div>
-          <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             <Palette className="h-3.5 w-3.5" />
             Map Theme (OpenFreeMap)
           </label>
@@ -98,13 +98,13 @@ export function StylePanel() {
                   onClick={() => updateSettings({ mapTheme: id })}
                   className={`flex w-full items-center gap-3 rounded-xl border p-2 text-left transition ${
                     active
-                      ? 'border-rose-500 bg-rose-500/10 text-white'
-                      : 'border-slate-800 bg-slate-900/50 text-slate-300 hover:border-slate-700'
+                      ? 'border-accent bg-accent-soft text-ink'
+                      : 'border-border-subtle bg-surface text-ink-secondary hover:border-border-hover'
                   }`}
                 >
                   <div
                     style={{ background: theme.previewBg }}
-                    className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg border border-white/15"
+                    className="relative h-9 w-12 shrink-0 overflow-hidden rounded-lg border border-black/15"
                   >
                     <span
                       style={{ backgroundColor: theme.routePrimary }}
@@ -112,8 +112,8 @@ export function StylePanel() {
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="font-display text-xs font-semibold">{theme.label}</div>
-                    <div className="truncate text-[10px] text-slate-400">{theme.description}</div>
+                    <div className="font-display text-xs font-semibold text-ink">{theme.label}</div>
+                    <div className="truncate text-[10px] text-ink-muted">{theme.description}</div>
                   </div>
                 </button>
               );
@@ -123,7 +123,7 @@ export function StylePanel() {
 
         {/* Target Duration */}
         <div>
-          <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             <Clock className="h-3.5 w-3.5" />
             Target Video Length
           </label>
@@ -137,8 +137,8 @@ export function StylePanel() {
                   onClick={() => updateSettings({ durationPreset: opt.id })}
                   className={`rounded-lg border py-1.5 font-mono text-xs font-medium transition ${
                     active
-                      ? 'border-rose-500 bg-rose-500/20 text-rose-200'
-                      : 'border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      ? 'border-accent bg-accent-soft text-accent-text'
+                      : 'border-border-subtle bg-surface text-ink-muted hover:border-border-hover hover:text-ink'
                   }`}
                 >
                   {opt.label}
@@ -150,7 +150,7 @@ export function StylePanel() {
 
         {/* Title & Subtitle */}
         <div className="space-y-2.5">
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             Intro &amp; Outro Card Text
           </label>
           <input
@@ -158,19 +158,19 @@ export function StylePanel() {
             value={project.title}
             onChange={(e) => updateMeta({ title: e.target.value })}
             placeholder="Trip title"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white outline-none focus:border-rose-500"
+            className="w-full rounded-xl border border-border-strong bg-surface-subtle px-3 py-2 text-xs text-ink outline-none focus:border-accent"
           />
           <input
             type="text"
             value={project.subtitle ?? ''}
             onChange={(e) => updateMeta({ subtitle: e.target.value })}
             placeholder="Subtitle / dates"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-slate-200 outline-none focus:border-rose-500"
+            className="w-full rounded-xl border border-border-strong bg-surface-subtle px-3 py-2 text-xs text-ink-secondary outline-none focus:border-accent"
           />
         </div>
 
         {/* HUD & Card Toggles */}
-        <div className="space-y-2 rounded-xl border border-slate-800/80 bg-slate-900/40 p-3">
+        <div className="space-y-2 rounded-xl border border-border-subtle bg-surface p-3">
           {(
             [
               ['showIntro', 'Show Intro Title Card'],
@@ -179,19 +179,19 @@ export function StylePanel() {
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="flex cursor-pointer items-center justify-between py-0.5">
-              <span className="text-slate-300">{label}</span>
+              <span className="text-ink-secondary">{label}</span>
               <input
                 type="checkbox"
                 checked={project.settings[key]}
                 onChange={(e) => updateSettings({ [key]: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-600 bg-slate-950 accent-rose-500"
+                className="h-4 w-4 rounded border-border-strong bg-surface-subtle accent-accent"
               />
             </label>
           ))}
 
-          <div className="flex items-center justify-between border-t border-slate-800 pt-2">
-            <span className="text-slate-300">Distance Unit</span>
-            <div className="inline-flex rounded-lg bg-slate-950 p-0.5 font-mono text-[11px]">
+          <div className="flex items-center justify-between border-t border-border-subtle pt-2">
+            <span className="text-ink-secondary">Distance Unit</span>
+            <div className="inline-flex rounded-lg bg-surface-subtle p-0.5 font-mono text-[11px]">
               {(['km', 'mi'] as const).map((unit) => (
                 <button
                   key={unit}
@@ -199,8 +199,8 @@ export function StylePanel() {
                   onClick={() => updateSettings({ distanceUnit: unit })}
                   className={`rounded-md px-2.5 py-0.5 transition ${
                     project.settings.distanceUnit === unit
-                      ? 'bg-rose-500 text-white'
-                      : 'text-slate-400 hover:text-white'
+                      ? 'bg-accent text-accent-fg'
+                      : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {unit}
@@ -212,12 +212,12 @@ export function StylePanel() {
       </div>
 
       {/* Backup Footer */}
-      <div className="border-t border-slate-800/80 p-3">
+      <div className="border-t border-border-subtle p-3">
         <button
           type="button"
           disabled={backingUp}
           onClick={handleDownloadBackup}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-900/80 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:text-white disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-elevated py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
         >
           <Download className="h-3.5 w-3.5" />
           {backingUp ? 'Packaging Backup…' : 'Save Portable Project (.zip)'}
