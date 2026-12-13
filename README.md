@@ -55,7 +55,7 @@ Triplapse exports as a 100% static site (`output: 'export'` → `out/`) with zer
 
 1. In your GitHub repository, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
 2. Push to `main` (or trigger the workflow manually via **Actions → Deploy Triplapse to GitHub Pages → Run workflow**).
-3. The workflow automatically detects the repo's `base_path` (e.g. `/triplapse`), builds `out/` with `public/.nojekyll`, and publishes to `https://<username>.github.io/<repo>/`.
+3. The workflow automatically detects the repo's `base_path` (e.g. `/triplapse`), builds `out/`, and publishes the static artifact to `https://<username>.github.io/<repo>/` without Jekyll processing (`public/.nojekyll` is kept for manual branch-based deploys).
 
 ---
 
