@@ -7,7 +7,8 @@ const nextConfig: NextConfig = {
   output: 'export',
   trailingSlash: true,
   basePath: basePath || undefined,
-  distDir: process.env.NEXT_DIST_DIR || '.next',
+  // Only override distDir when explicitly requested (with `output: 'export'`, leaving distDir unset emits to `out/`)
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   reactStrictMode: true,
   images: {
     unoptimized: true,
