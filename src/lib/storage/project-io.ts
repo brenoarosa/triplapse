@@ -8,6 +8,7 @@ import {
   ZipLimitError,
 } from '@/lib/ingestion/zip-limits';
 import { isMapThemeId } from '@/lib/map/styles';
+import { parseIsoDateToUtcMs } from '@/lib/utils/trip-format';
 import {
   DEFAULT_TRIP_SETTINGS,
   type AspectRatio,
@@ -84,6 +85,12 @@ function sanitizeText(value: unknown, maxLen: number): string | undefined {
   const cleaned = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
   if (!cleaned) return undefined;
   return cleaned.slice(0, maxLen);
+}
+
+function sanitizeIsoDate(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return Number.isFinite(parseIsoDateToUtcMs(trimmed)) ? trimmed : undefined;
 }
 
 function sanitizeGeoPoint(value: unknown): GeoPoint | null {
@@ -278,6 +285,13 @@ export function validateAndSanitizeBackupProject(
         : startMs;
     const endMs = Math.max(startMs, rawEndMs);
 
+    const startDateIso = sanitizeIsoDate(item.startDateIso);
+    const rawEndDateIso = sanitizeIsoDate(item.endDateIso);
+    const endDateIso =
+      startDateIso && rawEndDateIso && rawEndDateIso < startDateIso
+        ? startDateIso
+        : rawEndDateIso;
+
     const allPhotoIds: string[] = [];
     const seenStopPhotos = new Set<string>();
     for (const oldPid of item.allPhotoIds) {
@@ -327,6 +341,8 @@ export function validateAndSanitizeBackupProject(
       center,
       startMs,
       endMs,
+      ...(startDateIso ? { startDateIso } : {}),
+      ...(endDateIso ? { endDateIso } : {}),
       allPhotoIds,
       featuredPhotoIds,
       collageLayout,
@@ -397,12 +413,15 @@ export function validateAndSanitizeBackupProject(
 
   const title = sanitizeText(raw.title, 200) ?? 'My Trip';
   const subtitle = sanitizeText(raw.subtitle, 300);
+  const subtitleCustomized =
+    typeof raw.subtitleCustomized === 'boolean' ? raw.subtitleCustomized : undefined;
 
   const project: TripProject = {
     id: newTripId,
     schemaVersion: 1,
     title,
     ...(subtitle ? { subtitle } : {}),
+    ...(subtitleCustomized !== undefined ? { subtitleCustomized } : {}),
     createdAtMs: now,
     updatedAtMs: now,
     photos,
