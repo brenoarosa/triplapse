@@ -4,7 +4,6 @@ import { ArrowLeft, Check, Compass, Film, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { ExportModal } from '@/components/studio/ExportModal';
 import { PlaybackBar } from '@/components/studio/PlaybackBar';
 import { StageViewport } from '@/components/studio/StageViewport';
@@ -145,20 +144,17 @@ export default function StudioPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <ThemeSwitcher />
-          <button
-            type="button"
-            onClick={() => {
-              setPlaying(false);
-              setExportOpen(true);
-            }}
-            className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
-          >
-            <Film className="h-4 w-4" />
-            Export MP4
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setPlaying(false);
+            setExportOpen(true);
+          }}
+          className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
+        >
+          <Film className="h-4 w-4" />
+          Export MP4
+        </button>
       </header>
 
       {/* Main 3-Pane Studio Workspace */}

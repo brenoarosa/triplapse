@@ -3,7 +3,6 @@
 import { ArrowRight, Compass, Film, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ThemeSwitcher } from '@/components/common/ThemeSwitcher';
 import { ImportWizard } from '@/components/import/ImportWizard';
 import { deleteTrip, getAssetThumbBlob, listTrips } from '@/lib/storage/db';
 import type { TripProject } from '@/types/trip';
@@ -62,12 +61,9 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3.5 py-1.5 text-xs font-medium text-success-text">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            100% Private · Processed &amp; rendered in your browser
-          </div>
-          <ThemeSwitcher />
+        <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3.5 py-1.5 text-xs font-medium text-success-text">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          100% Private · Processed &amp; rendered in your browser
         </div>
       </header>
 
