@@ -41,12 +41,21 @@ Open `http://localhost:3000` and click any of the **4 Instant Example Trips** (`
 ### Useful Scripts
 
 ```bash
-npm test             # Run Vitest unit suite (all 4 trips, 37 EXIF photos, clustering, animation math)
-npm run typecheck    # Strict TypeScript check (tsc --noEmit)
-npm run build        # Optimized Next.js production build
-npm run start        # Serve production build
-npm run mock:generate # Losslessly rebuild derived ZIPs & GPS-stripped fixtures in mock-data/
+npm test                                       # Run Vitest unit suite (all 4 trips, 37 EXIF photos, clustering, animation math)
+npm run typecheck                              # Strict TypeScript check (tsc --noEmit)
+npm run sync:demos                             # Sync canonical EXIF JPEGs from mock-data/ into public/demo-trips/
+npm run build                                  # Build 100% static export into out/ (auto-syncs demo photos)
+NEXT_PUBLIC_BASE_PATH=/triplapse npm run build # Build static export for GitHub Pages subpath (/triplapse/)
+npm run mock:generate                          # Losslessly rebuild derived ZIPs & GPS-stripped fixtures in mock-data/
 ```
+
+### Deploying to GitHub Pages
+
+Triplapse exports as a 100% static site (`output: 'export'` → `out/`) with zero runtime server required and ships with [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml):
+
+1. In your GitHub repository, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+2. Push to `main` (or trigger the workflow manually via **Actions → Deploy Triplapse to GitHub Pages → Run workflow**).
+3. The workflow automatically detects the repo's `base_path` (e.g. `/triplapse`), builds `out/` with `public/.nojekyll`, and publishes to `https://<username>.github.io/<repo>/`.
 
 ---
 
@@ -141,9 +150,9 @@ flowchart LR
         Export --> MP4["Fast-Start .mp4\n(9:16 / 1:1 / 16:9)"]
     end
 
-    subgraph NextServer["Next.js App Server (Stateless)"]
-        DemoAPI["/api/demo/trips/*/photos/*\nServes 4 Mock Photo Datasets"]
-        FuturePicker["Phase 6 (Planned)\n/api/google-photos/* Proxy"]
+    subgraph StaticHost["Static Hosting (GitHub Pages / CDN — Zero Backend)"]
+        DemoAssets["/demo-trips/<slug>/*.jpg\n37 Static EXIF Mock Photos"]
+        FuturePicker["Phase 6 (Planned)\nSeparate OAuth / Picker Proxy"]
     end
 
     subgraph External["External Services"]
@@ -151,7 +160,7 @@ flowchart LR
         Photon["Photon Geocoder\n(with accent-free offline fallback)"]
     end
 
-    Ingest <--> DemoAPI
+    Ingest <--> DemoAssets
     TileCache <--> OFM
     Engine <--> Photon
 ```

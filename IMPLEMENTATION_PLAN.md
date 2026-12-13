@@ -20,16 +20,22 @@ For product vision, API feasibility research, and quick-start instructions, see 
 
 ```text
 triplapse/
+├── .github/workflows/
+│   └── deploy-pages.yml                 # Automated static export + GitHub Pages deploy on push to main
 ├── AGENTS.md                            # Always-on agent instructions (docs sync, git branching/commits, verification)
 ├── README.md
 ├── IMPLEMENTATION_PLAN.md
-├── next.config.ts                       # Supports optional NEXT_DIST_DIR for isolated builds
+├── next.config.ts                       # output: 'export', trailingSlash, optional NEXT_PUBLIC_BASE_PATH & NEXT_DIST_DIR
 ├── package.json
 ├── postcss.config.mjs                   # Tailwind CSS v4 PostCSS plugin
+├── public/
+│   ├── .nojekyll                        # Prevents GitHub Pages from stripping Next.js `_next/` assets
+│   └── demo-trips/                      # Gitignored; auto-synced from mock-data/ by predev/prebuild
 ├── tsconfig.json
 ├── vitest.config.ts
 ├── scripts/
-│   └── generate-mock-data.py            # Pure-Python EXIF 2.3 injector + 4-trip ZIP & sidecar generator
+│   ├── generate-mock-data.py            # Pure-Python EXIF 2.3 injector + 4-trip ZIP & sidecar generator
+│   └── sync-demo-assets.mjs             # Copies 37 canonical EXIF JPEGs into public/demo-trips/ before dev/build
 ├── mock-data/
 │   ├── README.md
 │   ├── expected-ground-truth.json       # Machine-readable assertions for all 4 trips (37 photos)
@@ -44,14 +50,8 @@ triplapse/
 │   │   ├── globals.css                  # Tailwind v4 + MapLibre CSS + custom scrollbars
 │   │   ├── layout.tsx                   # Fonts (Plus Jakarta Sans, Space Grotesk, JetBrains Mono)
 │   │   ├── page.tsx                     # Home: Saved Local Trips + Import Wizard
-│   │   ├── studio/[tripId]/
-│   │   │   └── page.tsx                 # Main 3-pane Stop-by-Stop Studio + Preview + Export
-│   │   └── api/
-│   │       ├── demo/
-│   │       │   ├── photos/[filename]/route.ts          # Legacy Japan demo photo endpoint
-│   │       │   └── trips/[slug]/
-│   │       │       └── photos/[filename]/route.ts      # Allowlisted per-trip photo streamer
-│   │       └── google-photos/                          # [Phase 6 — Pending] Stateless Picker OAuth & proxy
+│   │   └── studio/
+│   │       └── page.tsx                 # Static query-param Studio (/studio?id=<tripId>) inside Suspense
 │   ├── types/
 │   │   ├── trip.ts                      # TripProject, TripStop, RouteLeg, PhotoAsset, ExportResolutionSpec
 │   │   └── render.ts                    # RenderSchedule, FrameState, ExportConfig/Progress/Diagnostics
@@ -378,4 +378,5 @@ export interface ExportDiagnostics {
    - **Autumn in Japan 2025 (15s · 1080×1920 @ 60 fps · 900 frames · ~16.6 MB):**
      - **Baseline (`single-thread`):** Phase 2 `130.31s` (`6.9 fps`, `144.8 ms/frame`; `map 115.4s / probe 9.2s / overlay 1.5s / encode 0.1s`), `2m 41s` total, `900/900` verified, `0` blank frames.
      - **Tier 1 (`worker-pipeline`, production default):** Phase 2 **`50.81s`** (**`17.7 fps`**, `56.5 ms/frame`; `map 43.8s / probe 1.8s / overlay 0.8s / encode 15.3s` overlapped off-thread), `1m 19s` total, `900/900` verified, `0` blank frames (**2.56× faster Phase 2**).
-     - **Tier 3 Prototype (`sharded-worker-pipeline (2x)` — evaluated & rejected for single-GPU browsers):** Phase 2 `76.64s` (`11.7 fps`, `85.2 ms/frame`; cumulative `map 137.0s / probe 3.3s / overlay 0.8s / encode 26.9s`), `1m 46s` total, `900/900` verified, `0` blank frames (**51% slower than Tier 1**). Although GOP-aligned `mp4-muxer` `addVideoChunkRaw()` concatenation produced seamless video across the 8.0s shard seam, running two `1080×1920` WebGL `MapLibreMap` contexts + two H.264 encoders simultaneously on one browser GPU caused context-switch thrashing and encoder contention. Reverted to **Tier 1 (`K = 1`)** as the fastest client-side pipeline.
+       - **Tier 3 Prototype (`sharded-worker-pipeline (2x)` — evaluated & rejected for single-GPU browsers):** Phase 2 `76.64s` (`11.7 fps`, `85.2 ms/frame`; cumulative `map 137.0s / probe 3.3s / overlay 0.8s / encode 26.9s`), `1m 46s` total, `900/900` verified, `0` blank frames (**51% slower than Tier 1**). Although GOP-aligned `mp4-muxer` `addVideoChunkRaw()` concatenation produced seamless video across the 8.0s shard seam, running two `1080×1920` WebGL `MapLibreMap` contexts + two H.264 encoders simultaneously on one browser GPU caused context-switch thrashing and encoder contention. Reverted to **Tier 1 (`K = 1`)** as the fastest client-side pipeline.
+   - **Static GitHub Pages Subpath Verification (`http://localhost:3011/triplapse/`):** Built with `NEXT_PUBLIC_BASE_PATH=/triplapse npm run build` (`12 MB` `out/`), verified home page + 4 static demo covers, Rio demo launch to `/triplapse/studio/?id=...`, HTTP 200 hard refresh restoring from `IndexedDB`, bundled Web Worker loading under `/triplapse/_next/static/chunks/`, and 720×1280 @ 30fps `worker-pipeline` export (`547/547` verified, `0` blank frames, `16.11s` / `34 fps`, `0` console/network errors).
