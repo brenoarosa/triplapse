@@ -56,7 +56,7 @@ triplapse/
 ├── src/
 │   ├── app/
 │   │   ├── globals.css                  # Tailwind v4 + MapLibre CSS + custom scrollbars
-│   │   ├── layout.tsx                   # Fonts (Plus Jakarta Sans, Space Grotesk, JetBrains Mono)
+│   │   ├── layout.tsx                   # Fonts (Plus Jakarta Sans, Space Grotesk, JetBrains Mono) + I18nProvider
 │   │   ├── page.tsx                     # Home: Import Wizard + Saved Local Trips & Portable Backup Restore
 │   │   └── studio/
 │   │       └── page.tsx                 # Static query-param Studio (/studio?id=<tripId>) inside Suspense
@@ -64,6 +64,11 @@ triplapse/
 │   │   ├── trip.ts                      # TripProject, TripStop, RouteLeg, PhotoAsset, ExportResolutionSpec
 │   │   └── render.ts                    # RenderSchedule, FrameState, ExportConfig/Progress/Diagnostics
 │   ├── lib/
+│   │   ├── i18n/
+│   │   │   ├── types.ts                 # Locale ('en' | 'pt-BR' | 'es' | 'fr'), LOCALE_OPTIONS & Messages contract
+│   │   │   ├── detect.ts                # Browser navigator.languages / Accept-Language resolution + localStorage override
+│   │   │   ├── index.ts                 # getMessages(), getIntlLocale(), formatNumber()
+│   │   │   └── locales/                 # Type-checked dictionaries: en.ts, pt-BR.ts, es.ts, fr.ts
 │   │   ├── geo/
 │   │   │   ├── math.ts                  # Haversine, bearing, lerpGeo, medianGeoPoint, polyline sampling/slicing
 │   │   │   └── curve.ts                 # getVisualLegPath() — Bezier arc bow + opposing return loops + Chaikin smoothing
@@ -71,12 +76,12 @@ triplapse/
 │   │   │   ├── exif-reader.ts           # exifr extraction (DateTimeOriginal + OffsetTimeOriginal + GPS)
 │   │   │   ├── zip-importer.ts          # jszip extraction + Takeout .supplemental-metadata.json pairing
 │   │   │   ├── image-processor.ts       # OffscreenCanvas / Canvas downscaling (≤1200px & ≤320px)
-│   │   │   └── quick-itinerary.ts       # Freeform text parser + destination-longitude day range helper
+│   │   │   └── quick-itinerary.ts       # Multilingual (EN/PT-BR/ES/FR) itinerary parser + destination-longitude day range helper
 │   │   ├── intelligence/
 │   │   │   ├── stop-clustering.ts       # Adaptive spatio-temporal EXIF stop clustering + date-based bucketing
 │   │   │   ├── photo-curator.ts         # 15s burst deduplication + evenly spaced 2-4 photo selection
 │   │   │   ├── route-builder.ts         # @turf/greatCircle geodesic arcs + distance transport mode inference
-│   │   │   ├── geocoder.ts              # Photon forward/reverse geocoding + accent-free 31-place offline fallback
+│   │   │   ├── geocoder.ts              # Photon forward/reverse geocoding + multilingual accent-free offline fallback
 │   │   │   └── trip-assembler.ts        # Unified Photos + Manual Stops TripProject builder
 │   │   ├── map/
 │   │   │   ├── styles.ts                # OpenFreeMap Clean Travel, Dark Neon, Warm Atlas style builders
@@ -84,7 +89,7 @@ triplapse/
 │   │   ├── animation/
 │   │   │   ├── easing.ts                # Cubic, spring overshoot (easeOutBack), angle lerp helpers
 │   │   │   ├── scheduler.ts             # Segment duration allocation (Auto / 15s / 30s / 60s + short waypoint beats)
-│   │   │   └── frame-state.ts           # Pure deterministic computeFrameState(project, schedule, timeMs)
+│   │   │   └── frame-state.ts           # Pure deterministic computeFrameState(project, schedule, timeMs, locale?)
 │   │   ├── renderer/
 │   │   │   ├── canvas-overlay.ts        # projectFrameGeometry() + OffscreenCanvas-ready projected routes/collages/HUD
 │   │   │   ├── collage-layouts.ts       # computeOverlayScale + polaroid-stack, editorial-grid, hero-strip, film-strip
@@ -101,7 +106,10 @@ triplapse/
 │   │   └── studio-store.ts              # Zustand studio store with 450ms debounced IndexedDB auto-save
 │   └── components/
 │       ├── common/
+│       │   ├── LanguageSwitcher.tsx     # Compact EN / PT-BR / ES / FR selector persisted to localStorage
 │       │   └── PlaceSearchInput.tsx     # Debounced Photon + offline place autocomplete
+│       ├── i18n/
+│       │   └── I18nProvider.tsx         # Client browser-locale detection context + <html lang>/title sync
 │       ├── import/
 │       │   └── ImportWizard.tsx         # Photo/ZIP picker, Manual Stops & Quick Itinerary, 4-card Demo Gallery
 │       └── studio/
@@ -113,7 +121,8 @@ triplapse/
 └── tests/
     └── unit/
         ├── ingestion-and-intelligence.test.ts  # Full validation across all 4 trips (37 EXIF photos, ZIPs, unplaced, quick builder)
-        └── animation-engine.test.ts            # Schedule contiguity, curves, scaling, photo-free stops, store & geocoder
+        ├── animation-engine.test.ts            # Schedule contiguity, curves, scaling, photo-free stops, store & geocoder
+        └── i18n.test.ts                        # Browser locale detection, dictionary completeness, multilingual itinerary & dates
 ```
 
 ---
@@ -378,9 +387,10 @@ export interface ExportDiagnostics {
 
 ## 8. Verification Summary
 
-1. **Automated Unit & Integration Tests (`npm test` — Vitest, 13/13 passing):**
+1. **Automated Unit & Integration Tests (`npm test` — Vitest, 19/19 passing):**
    - `tests/unit/ingestion-and-intelligence.test.ts`: Validates all 37 EXIF photos across `N/S/E/W` hemispheres and `+09:00`/`+02:00`/`-03:00` timezones, GPS-less routing to `unplacedPhotoIds`, Album & Takeout ZIP unpacking, pure EXIF adaptive stop clustering across all 4 trips (including Kyoto burst deduplication and Rio tight urban clustering), and timezone-aware Quick Itinerary bucketing.
    - `tests/unit/animation-engine.test.ts`: Validates segment contiguity, `15s`/`30s`/`60s` presets, 30fps `FrameState` continuity, curved route geometry & opposing round-trip return arcs, aspect-aware overlay scaling & 60fps bitrate scaling, photo-free waypoint framing/deduplication, Studio store insertion/transport preservation/manual unplaced photo assignment, diacritic-insensitive offline geocoding, and `precomputeDenseVisualLegs` / `projectFrameGeometry` transferable screen projection.
+   - `tests/unit/i18n.test.ts`: Validates browser language matching (`en`, `pt-BR`, `es`, `fr`), preference ordering, `Accept-Language` `q`-weight parsing, dictionary completeness across all 4 locales, multilingual quick-itinerary parsing (`Out`/`Ene`/`févr`, localized transport modes), and localized default trip titles & collage dates.
 2. **Typecheck & Production Build (`npm run typecheck && npm run build`):** Passes cleanly with zero TypeScript or lint errors.
 3. **Live Browser 1080p 60 fps Benchmark & End-to-End Verification:**
    - **Autumn in Japan 2025 (15s · 1080×1920 @ 60 fps · 900 frames · ~16.6 MB):**

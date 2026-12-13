@@ -126,6 +126,7 @@ Before building, we researched Google Photos, Google Maps Location History, nati
 | **Audio / Music** | **Silent video only (v1)** | Matches Reels/TikTok/Shorts workflows (adding trending native audio in-app) and keeps v1 export fast. |
 | **Map Engine & Tiles** | **MapLibre GL JS v5 + OpenFreeMap vector tiles** (**Clean Travel**, **Dark Neon**, **Warm Atlas**) | Free, zero API keys, lightweight vector tiles, CORS-clean, and video-export safe (`© OpenStreetMap`). |
 | **Accounts & Persistence** | **Local-first (`IndexedDB`) with zero login** + portable `.triplapse.zip` backup | Zero database/blob storage cost, strong privacy for personal travel photos. |
+| **Internationalization** | **Client-side i18n (`EN`, `PT-BR`, `ES`, `FR`)** auto-detected from browser language (`navigator.languages`) with manual `LanguageSwitcher` (`localStorage`) | Works seamlessly under 100% static GitHub Pages export and localizes UI copy, sample trips, quick-itinerary parsing, and rendered video HUD/cards (preview & worker MP4). |
 | **Web Stack** | **Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS v4** | Single cohesive codebase ready to host stateless Phase 6 API routes alongside the client studio. |
 
 ---
@@ -184,7 +185,7 @@ flowchart LR
 - **State & Local Persistence:** `zustand` (studio & playback state with debounced persistence), `idb` (`IndexedDB`)
 - **Video Encoding:** Browser `WebCodecs` (`VideoEncoder`, `VideoFrame`) + `mp4-muxer` (fast-start H.264 ISO BMFF)
 - **UI & Icons:** `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
-- **Testing & Fixtures:** `vitest` (13 unit & integration tests across 4 mock trips) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
+- **Testing & Fixtures:** `vitest` (19 unit & integration tests across 4 mock trips, animation engine, and i18n) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
 
 ---
 
@@ -197,6 +198,7 @@ flowchart LR
 - 3 OpenFreeMap 3D themes (**Clean Travel**, **Dark Neon**, **Warm Atlas**) + 4 Canvas2D collage layouts (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**) with aspect-aware overlay scaling (9:16, 1:1, 16:9)
 - Full Stop-by-Stop Studio with live preview, safe-zone overlay, freely addable photo-free stops (`Start`, `After #N`, `End`, `Round-trip`), interactive map pin repositioning, Unplaced Photos click-to-assign tray, `IndexedDB` auto-save, and `.triplapse.zip` backup export/import
 - Two-phase local-tile-cached WebCodecs H.264 `.mp4` exporter (1080p & 720p, 30 fps & 60 fps) with Live Render Monitor and per-frame blank-frame verification
+- Full localization in **English**, **Portuguese (PT-BR)**, **Spanish**, and **French** — automatically respecting the browser's default language, with a live language switcher, multilingual itinerary parsing, and localized video overlays/cards
 
 ### Next (Phase 6) & Future Roadmap (v2+)
 - **Phase 6:** Stateless Google Photos Picker API integration (`/api/google-photos/*` OAuth2 PKCE + CORS-safe image relay)
