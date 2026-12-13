@@ -20,6 +20,7 @@ For product vision, API feasibility research, and quick-start instructions, see 
 
 ```text
 triplapse/
+├── AGENTS.md                            # Always-on agent instructions (docs sync, git branching/commits, verification)
 ├── README.md
 ├── IMPLEMENTATION_PLAN.md
 ├── next.config.ts                       # Supports optional NEXT_DIST_DIR for isolated builds
