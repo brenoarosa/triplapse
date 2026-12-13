@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { PlaceSearchInput } from '@/components/common/PlaceSearchInput';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { formatNumber } from '@/lib/i18n';
 import { useStudioStore, type AddStopPosition } from '@/store/studio-store';
 import type { CollageLayout, TransportMode } from '@/types/trip';
 
@@ -27,20 +29,20 @@ interface StopSidebarProps {
   thumbUrls: Record<string, string>;
 }
 
-const TRANSPORT_OPTIONS: Array<{ mode: TransportMode; label: string; Icon: typeof Plane }> = [
-  { mode: 'flight', label: 'Flight', Icon: Plane },
-  { mode: 'train', label: 'Train', Icon: TrainFront },
-  { mode: 'car', label: 'Car', Icon: Car },
-  { mode: 'bus', label: 'Bus', Icon: Bus },
-  { mode: 'ferry', label: 'Ferry', Icon: Ship },
-  { mode: 'walk', label: 'Walk', Icon: Footprints },
+const TRANSPORT_ICONS: Array<{ mode: TransportMode; Icon: typeof Plane }> = [
+  { mode: 'flight', Icon: Plane },
+  { mode: 'train', Icon: TrainFront },
+  { mode: 'car', Icon: Car },
+  { mode: 'bus', Icon: Bus },
+  { mode: 'ferry', Icon: Ship },
+  { mode: 'walk', Icon: Footprints },
 ];
 
-const COLLAGE_OPTIONS: Array<{ id: CollageLayout; label: string }> = [
-  { id: 'polaroid-stack', label: 'Polaroid' },
-  { id: 'editorial-grid', label: 'Editorial' },
-  { id: 'hero-strip', label: 'Hero Strip' },
-  { id: 'film-strip', label: 'Film Strip' },
+const COLLAGE_IDS: readonly CollageLayout[] = [
+  'polaroid-stack',
+  'editorial-grid',
+  'hero-strip',
+  'film-strip',
 ];
 
 function toDateInputVal(ms: number): string {
@@ -52,6 +54,7 @@ function toDateInputVal(ms: number): string {
 }
 
 export function StopSidebar({ thumbUrls }: StopSidebarProps) {
+  const { locale, t } = useI18n();
   const project = useStudioStore((s) => s.project);
   const selectedStopId = useStudioStore((s) => s.selectedStopId);
   const isPinPickingMode = useStudioStore((s) => s.isPinPickingMode);
@@ -78,12 +81,12 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
   const effectiveAddPosition: AddStopPosition =
     addPosition === 'after-selected' && selectedStopIndex < 0 ? 'end' : addPosition;
   const positionOptions: Array<{ id: AddStopPosition; label: string }> = [
-    { id: 'start', label: 'Start' },
+    { id: 'start', label: t.stopSidebar.positionStart },
     ...(selectedStopIndex >= 0
-      ? [{ id: 'after-selected' as const, label: `After #${selectedStopIndex + 1}` }]
+      ? [{ id: 'after-selected' as const, label: t.stopSidebar.positionAfter(selectedStopIndex + 1) }]
       : []),
-    { id: 'end', label: 'End' },
-    { id: 'both', label: 'Round-trip' },
+    { id: 'end', label: t.stopSidebar.positionEnd },
+    { id: 'both', label: t.stopSidebar.positionRoundTrip },
   ];
 
   return (
@@ -91,21 +94,21 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
       <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
         <div>
           <h2 className="font-display text-sm font-semibold text-ink">
-            Your Stops ({project.stops.length})
+            {t.stopSidebar.title(project.stops.length)}
           </h2>
-          <p className="text-[11px] text-ink-faint">Click any stop to edit or preview</p>
+          <p className="text-[11px] text-ink-faint">{t.stopSidebar.subtitle}</p>
         </div>
         <button
           type="button"
           onClick={() => setShowAddStop((v) => !v)}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
             showAddStop
               ? 'border-accent bg-accent-soft text-accent-text'
               : 'border-border-strong bg-surface-elevated text-ink-secondary hover:border-accent-border hover:text-ink'
           }`}
         >
           <Plus className="h-3.5 w-3.5" />
-          Add Stop
+          {t.stopSidebar.addStopButton}
         </button>
       </div>
 
@@ -113,7 +116,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
         <div className="space-y-2.5 border-b border-border-subtle bg-surface p-3">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-              Add stop at:
+              {t.stopSidebar.addStopAtLabel}
             </span>
           </div>
           <div
@@ -139,8 +142,8 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
           <PlaceSearchInput
             placeholder={
               effectiveAddPosition === 'both'
-                ? 'Home city (e.g. São Paulo) — adds start & return…'
-                : 'Search city or landmark (e.g. São Paulo, Valparaíso)…'
+                ? t.stopSidebar.roundTripPlaceholder
+                : t.stopSidebar.searchPlacePlaceholder
             }
             onSelect={(place) => {
               addStop(
@@ -154,9 +157,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
               setShowAddStop(false);
             }}
           />
-          <p className="text-[10px] text-ink-faint">
-            No photos required — reorder freely with ↑↓ arrows anytime.
-          </p>
+          <p className="text-[10px] text-ink-faint">{t.stopSidebar.noPhotosRequiredHint}</p>
         </div>
       )}
 
@@ -207,9 +208,9 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         : ''}{' '}
                       ·{' '}
                       {photoCount === 0 ? (
-                        <span className="text-info-text">Stop only · no photos</span>
+                        <span className="text-info-text">{t.stopSidebar.stopOnlyNoPhotos}</span>
                       ) : (
-                        `${stop.featuredPhotoIds.length}/${photoCount} photos`
+                        t.stopSidebar.photosRatio(stop.featuredPhotoIds.length, photoCount)
                       )}
                     </div>
                   </div>
@@ -243,7 +244,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-ink-faint">
-                          Stop Name
+                          {t.stopSidebar.stopNameLabel}
                         </label>
                         <input
                           type="text"
@@ -254,7 +255,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       </div>
                       <div>
                         <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-ink-faint">
-                          Region / Country
+                          {t.stopSidebar.regionCountryLabel}
                         </label>
                         <input
                           type="text"
@@ -269,7 +270,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-ink-faint">
-                          Start Date
+                          {t.stopSidebar.startDateLabel}
                         </label>
                         <input
                           type="date"
@@ -283,7 +284,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       </div>
                       <div>
                         <label className="mb-1 block text-[10px] font-medium uppercase tracking-wider text-ink-faint">
-                          End Date
+                          {t.stopSidebar.endDateLabel}
                         </label>
                         <input
                           type="date"
@@ -302,21 +303,21 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       <div>
                         <label className="mb-1.5 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-ink-faint">
                           <LayoutGrid className="h-3 w-3" />
-                          Collage Style
+                          {t.stopSidebar.collageStyleLabel}
                         </label>
                         <div className="grid grid-cols-4 gap-1">
-                          {COLLAGE_OPTIONS.map((opt) => (
+                          {COLLAGE_IDS.map((layoutId) => (
                             <button
-                              key={opt.id}
+                              key={layoutId}
                               type="button"
-                              onClick={() => setStopCollageLayout(stop.id, opt.id)}
+                              onClick={() => setStopCollageLayout(stop.id, layoutId)}
                               className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-medium transition ${
-                                stop.collageLayout === opt.id
+                                stop.collageLayout === layoutId
                                   ? 'border-accent bg-accent-soft text-accent-text'
                                   : 'border-border-subtle bg-surface-subtle text-ink-muted hover:border-border-hover hover:text-ink'
                               }`}
                             >
-                              {opt.label}
+                              {t.stopSidebar.collageLayouts[layoutId]}
                             </button>
                           ))}
                         </div>
@@ -326,15 +327,14 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                     {/* Featured Collage Photo Picker (0..4) */}
                     <div>
                       <div className="mb-1.5 flex items-center justify-between text-[10px] font-medium uppercase tracking-wider text-ink-faint">
-                        <span>Collage Photos (0–4)</span>
+                        <span>{t.stopSidebar.collagePhotosLabel}</span>
                         <span className="font-mono text-accent-text">
                           {stop.featuredPhotoIds.length}/4
                         </span>
                       </div>
                       {stop.allPhotoIds.length === 0 ? (
                         <p className="rounded-lg border border-dashed border-border-strong px-2 py-2.5 text-center text-[11px] text-ink-muted">
-                          No photos at this stop (great for a home city or layover) — the map will
-                          pause briefly here before moving on.
+                          {t.stopSidebar.emptyStopHint}
                         </p>
                       ) : (
                         <div className="grid grid-cols-4 gap-1.5">
@@ -381,7 +381,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           type="button"
                           disabled={idx === 0}
                           onClick={() => reorderStops(idx, idx - 1)}
-                          title="Move stop earlier"
+                          title={t.stopSidebar.moveEarlierTitle}
                           className="rounded-lg border border-border-subtle bg-surface-subtle p-1.5 text-ink-muted hover:border-border-hover hover:text-ink disabled:opacity-30"
                         >
                           <ArrowUp className="h-3.5 w-3.5" />
@@ -390,7 +390,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           type="button"
                           disabled={idx === project.stops.length - 1}
                           onClick={() => reorderStops(idx, idx + 1)}
-                          title="Move stop later"
+                          title={t.stopSidebar.moveLaterTitle}
                           className="rounded-lg border border-border-subtle bg-surface-subtle p-1.5 text-ink-muted hover:border-border-hover hover:text-ink disabled:opacity-30"
                         >
                           <ArrowDown className="h-3.5 w-3.5" />
@@ -405,7 +405,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           }`}
                         >
                           <Crosshair className="h-3 w-3" />
-                          {isPinPickingMode ? 'Click map…' : 'Move Pin'}
+                          {isPinPickingMode ? t.stopSidebar.clickMap : t.stopSidebar.movePin}
                         </button>
                       </div>
 
@@ -419,7 +419,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-ink-faint transition hover:bg-danger-soft hover:text-danger-text"
                         >
                           <Trash2 className="h-3 w-3" />
-                          Delete
+                          {t.stopSidebar.deleteStop}
                         </button>
                       )}
                     </div>
@@ -431,13 +431,13 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
               {leg && (
                 <div className="my-1 ml-5 flex items-center gap-2 border-l-2 border-dashed border-border-subtle py-1 pl-4">
                   <div className="flex items-center gap-0.5 rounded-full border border-border-subtle bg-surface-elevated p-0.5">
-                    {TRANSPORT_OPTIONS.map(({ mode, label, Icon }) => {
+                    {TRANSPORT_ICONS.map(({ mode, Icon }) => {
                       const active = leg.transportMode === mode;
                       return (
                         <button
                           key={mode}
                           type="button"
-                          title={label}
+                          title={t.stopSidebar.transportModes[mode]}
                           onClick={() => updateLegTransport(leg.id, mode)}
                           className={`rounded-full p-1 transition ${
                             active
@@ -451,7 +451,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                     })}
                   </div>
                   <span className="font-mono text-[10px] text-ink-faint">
-                    {Math.round(leg.distanceKm).toLocaleString()} km
+                    {formatNumber(Math.round(leg.distanceKm), locale)} km
                   </span>
                 </div>
               )}
@@ -464,10 +464,10 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
           <div className="mt-4 rounded-xl border border-warn-border bg-warn-soft p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-warn-text">
               <MapPin className="h-3.5 w-3.5" />
-              Photos Without a Stop ({project.unplacedPhotoIds.length})
+              {t.stopSidebar.unplacedTitle(project.unplacedPhotoIds.length)}
             </div>
             <p className="mb-2 text-[11px] text-warn-text opacity-80">
-              Click a photo to add it to the selected stop:
+              {t.stopSidebar.unplacedHint}
             </p>
             <div className="grid grid-cols-4 gap-1.5">
               {project.unplacedPhotoIds.map((pid) => (

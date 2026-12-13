@@ -4,6 +4,8 @@ import { ArrowLeft, Check, Compass, Film, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { ExportModal } from '@/components/studio/ExportModal';
 import { PlaybackBar } from '@/components/studio/PlaybackBar';
 import { StageViewport } from '@/components/studio/StageViewport';
@@ -14,10 +16,11 @@ import { getAllTripAssets, getTrip } from '@/lib/storage/db';
 import { useStudioStore } from '@/store/studio-store';
 
 function StudioLoadingScreen() {
+  const { t } = useI18n();
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-page text-ink-secondary">
       <Loader2 className="h-7 w-7 animate-spin text-accent-text" />
-      <p className="text-sm">Opening trip studio…</p>
+      <p className="text-sm">{t.studio.openingStudio}</p>
     </div>
   );
 }
@@ -25,6 +28,7 @@ function StudioLoadingScreen() {
 function StudioContent() {
   const searchParams = useSearchParams();
   const tripId = searchParams.get('id');
+  const { t } = useI18n();
 
   const project = useStudioStore((s) => s.project);
   const saveStatus = useStudioStore((s) => s.saveStatus);
@@ -106,17 +110,14 @@ function StudioContent() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4 bg-page p-6 text-center">
         <Compass className="h-10 w-10 text-ink-faint" />
-        <h1 className="font-display text-xl font-bold text-ink">Trip not found</h1>
-        <p className="max-w-sm text-sm text-ink-muted">
-          We couldn&apos;t find this trip on this device. Start a new trip or try a sample from the
-          home screen.
-        </p>
+        <h1 className="font-display text-xl font-bold text-ink">{t.studio.tripNotFoundTitle}</h1>
+        <p className="max-w-sm text-sm text-ink-muted">{t.studio.tripNotFoundBody}</p>
         <Link
           href="/"
           className="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Home
+          {t.studio.backToHome}
         </Link>
       </div>
     );
@@ -125,28 +126,26 @@ function StudioContent() {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-page">
       {/* Studio Top Bar */}
-      <header className="theme-panel flex h-14 shrink-0 items-center justify-between border-b border-border-subtle px-4">
+      <header className="theme-panel flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-4">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
-            title="All Trips"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
+            title={t.studio.allTripsTitle}
           >
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div className="min-w-0">
             <h1 className="truncate font-display text-sm font-bold text-ink">{project.title}</h1>
             <div className="flex items-center gap-2 text-[11px] text-ink-faint">
-              <span>
-                {project.stops.length} stops · {project.photos.length} photos
-              </span>
+              <span>{t.studio.headerCounts(project.stops.length, project.photos.length)}</span>
               <span>•</span>
               <span className="inline-flex items-center gap-1 text-success-text">
                 {saveStatus === 'saving' ? (
-                  'Saving…'
+                  t.studio.saving
                 ) : (
                   <>
-                    <Check className="h-3 w-3" /> Saved
+                    <Check className="h-3 w-3" /> {t.studio.saved}
                   </>
                 )}
               </span>
@@ -154,17 +153,20 @@ function StudioContent() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setPlaying(false);
-            setExportOpen(true);
-          }}
-          className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
-        >
-          <Film className="h-4 w-4" />
-          Export Video
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <LanguageSwitcher compact />
+          <button
+            type="button"
+            onClick={() => {
+              setPlaying(false);
+              setExportOpen(true);
+            }}
+            className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
+          >
+            <Film className="h-4 w-4" />
+            {t.studio.exportVideo}
+          </button>
+        </div>
       </header>
 
       {/* Main 3-Pane Studio Workspace */}

@@ -2,6 +2,7 @@
 
 import { Eye, Pause, Play, RotateCcw } from 'lucide-react';
 import { useMemo } from 'react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { useStudioStore } from '@/store/studio-store';
 
@@ -13,6 +14,7 @@ function formatTime(ms: number): string {
 }
 
 export function PlaybackBar() {
+  const { t } = useI18n();
   const project = useStudioStore((s) => s.project);
   const isPlaying = useStudioStore((s) => s.isPlaying);
   const currentTimeMs = useStudioStore((s) => s.currentTimeMs);
@@ -39,7 +41,7 @@ export function PlaybackBar() {
       const midMs = (seg.startMs + seg.endMs) / 2;
       return {
         stopId: seg.stopId,
-        name: stop?.name ?? `Stop ${seg.stopIndex + 1}`,
+        name: stop?.name ?? `#${seg.stopIndex + 1}`,
         leftPct: total > 0 ? (midMs / total) * 100 : 0,
       };
     });
@@ -57,7 +59,7 @@ export function PlaybackBar() {
               setPlaying(!isPlaying);
             }
           }}
-          aria-label={isPlaying ? 'Pause' : 'Play'}
+          aria-label={isPlaying ? t.playback.pauseAria : t.playback.playAria}
           className="theme-cta-shadow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition hover:bg-accent-hover"
         >
           {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
@@ -69,7 +71,7 @@ export function PlaybackBar() {
             setCurrentTimeMs(0);
             setPlaying(true);
           }}
-          title="Restart preview"
+          title={t.playback.restartTitle}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
         >
           <RotateCcw className="h-3.5 w-3.5" />
@@ -92,7 +94,7 @@ export function PlaybackBar() {
             <button
               key={tick.stopId}
               type="button"
-              title={`Jump to ${tick.name}`}
+              title={t.playback.jumpToStopTitle(tick.name)}
               onClick={() => jumpToStop(tick.stopId)}
               style={{ left: `${tick.leftPct}%` }}
               className="theme-scrubber-dot absolute top-1/2 z-10 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition hover:scale-125 hover:bg-accent"
@@ -109,7 +111,7 @@ export function PlaybackBar() {
               setPlaying(false);
               setCurrentTimeMs(Number(e.target.value));
             }}
-            aria-label="Timeline scrubber"
+            aria-label={t.playback.scrubberAria}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
         </div>
@@ -118,7 +120,7 @@ export function PlaybackBar() {
           <button
             type="button"
             onClick={toggleSafeZones}
-            title="Show where Reels & TikTok buttons cover your video"
+            title={t.playback.reelsGuideTitle}
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               showSafeZones
                 ? 'border-warn-border bg-warn-soft text-warn-text'
@@ -126,7 +128,7 @@ export function PlaybackBar() {
             }`}
           >
             <Eye className="h-3.5 w-3.5" />
-            Reels Guide
+            {t.playback.reelsGuide}
           </button>
         )}
       </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { JetBrains_Mono, Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
+import { I18nProvider } from '@/components/i18n/I18nProvider';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -36,7 +37,9 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} light`}
     >
-      <body className="min-h-screen bg-page text-ink antialiased">{children}</body>
+      <body className="min-h-screen bg-page text-ink antialiased">
+        <I18nProvider>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

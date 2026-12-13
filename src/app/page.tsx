@@ -14,13 +14,17 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { ImportWizard } from '@/components/import/ImportWizard';
+import { formatNumber } from '@/lib/i18n';
 import { deleteTrip, getAssetThumbBlob, listTrips } from '@/lib/storage/db';
 import { importTripBackupZip } from '@/lib/storage/project-io';
 import type { TripProject } from '@/types/trip';
 
 export default function HomePage() {
   const router = useRouter();
+  const { locale, t } = useI18n();
   const [trips, setTrips] = useState<TripProject[]>([]);
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const [restoringBackup, setRestoringBackup] = useState(false);
@@ -65,15 +69,11 @@ export default function HomePage() {
     setBackupError(null);
     setRestoringBackup(true);
     try {
-      const restored = await importTripBackupZip(file);
+      const restored = await importTripBackupZip(file, locale);
       await refreshTrips();
       router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
     } catch (err) {
-      setBackupError(
-        err instanceof Error
-          ? err.message
-          : 'Failed to restore backup. Please choose a .triplapse.zip file exported from the Studio.'
-      );
+      setBackupError(err instanceof Error ? err.message : t.home.errorRestoreBackup);
       setRestoringBackup(false);
     }
   }
@@ -90,15 +90,16 @@ export default function HomePage() {
             <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-2xl">
               Triplapse
             </h1>
-            <p className="text-xs text-ink-muted">
-              Turn your trip photos into animated 3D map videos
-            </p>
+            <p className="text-xs text-ink-muted">{t.home.tagline}</p>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3 py-1.5 text-xs font-medium text-success-text sm:px-3.5">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-          100% Private · Your photos never leave your device
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3 py-1.5 text-xs font-medium text-success-text sm:px-3.5">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            {t.home.privacyBadge}
+          </div>
+          <LanguageSwitcher />
         </div>
       </header>
 
@@ -106,17 +107,14 @@ export default function HomePage() {
       <section className="mb-8 sm:mb-12">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="font-display text-lg font-semibold text-ink">Create a Trip Video</h2>
-            <p className="text-sm text-ink-muted">
-              Choose your trip photos or a Google Photos ZIP — or add your stops yourself and
-              customize everything in the Studio.
-            </p>
+            <h2 className="font-display text-lg font-semibold text-ink">{t.home.createTitle}</h2>
+            <p className="text-sm text-ink-muted">{t.home.createSubtitle}</p>
           </div>
           <a
             href="#sample-trips"
             className="inline-flex items-center gap-1 text-xs font-medium text-accent-text transition hover:underline"
           >
-            Or try a sample trip
+            {t.home.trySampleLink}
             <ArrowDown className="h-3.5 w-3.5" />
           </a>
         </div>
@@ -142,9 +140,9 @@ export default function HomePage() {
             <div>
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
                 <Film className="h-4 w-4 text-accent-text" />
-                Saved Trips ({trips.length})
+                {t.home.savedTripsTitle(trips.length)}
               </h2>
-              <span className="text-xs text-ink-faint">Saved automatically on this device</span>
+              <span className="text-xs text-ink-faint">{t.home.savedAutomatically}</span>
             </div>
 
             <button
@@ -158,7 +156,7 @@ export default function HomePage() {
               ) : (
                 <FileArchive className="h-3.5 w-3.5" />
               )}
-              {restoringBackup ? 'Restoring…' : 'Restore Backup (.zip)'}
+              {restoringBackup ? t.home.restoringBackup : t.home.restoreBackupButton}
             </button>
           </div>
 
@@ -209,18 +207,21 @@ export default function HomePage() {
 
                     <div className="flex items-center justify-between px-3.5 py-2.5 text-xs text-ink-muted">
                       <span>
-                        {trip.stops.length} stops · {trip.photos.length} photos ·{' '}
-                        {totalKm.toLocaleString()} km
+                        {t.home.tripCardStats(
+                          trip.stops.length,
+                          trip.photos.length,
+                          formatNumber(totalKm, locale)
+                        )}
                       </span>
                       <span className="inline-flex items-center gap-1 font-medium text-accent-text transition group-hover:translate-x-0.5">
-                        Open <ArrowRight className="h-3.5 w-3.5" />
+                        {t.home.openTrip} <ArrowRight className="h-3.5 w-3.5" />
                       </span>
                     </div>
                   </Link>
 
                   <button
                     type="button"
-                    aria-label={`Delete ${trip.title}`}
+                    aria-label={t.home.deleteTripAria(trip.title)}
                     onClick={() => handleDeleteTrip(trip.id)}
                     className="absolute right-2.5 top-2.5 rounded-lg bg-black/65 p-1.5 text-white/85 opacity-90 backdrop-blur transition hover:bg-accent hover:text-accent-fg focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                   >
@@ -236,11 +237,12 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border-subtle bg-surface/60 px-4 py-3.5">
             <div>
               <div className="text-xs font-medium text-ink-secondary">
-                Already have a Triplapse backup?
+                {t.home.alreadyHaveBackupTitle}
               </div>
               <p className="text-[11px] text-ink-faint">
-                Restore a <span className="font-mono">.triplapse.zip</span> project file downloaded
-                from the Studio.
+                {t.home.alreadyHaveBackupPrefix}{' '}
+                <span className="font-mono">.triplapse.zip</span>{' '}
+                {t.home.alreadyHaveBackupSuffix}
               </p>
             </div>
             <button
@@ -254,7 +256,7 @@ export default function HomePage() {
               ) : (
                 <FileArchive className="h-3.5 w-3.5" />
               )}
-              {restoringBackup ? 'Restoring…' : 'Restore Backup (.zip)'}
+              {restoringBackup ? t.home.restoringBackup : t.home.restoreBackupButton}
             </button>
           </div>
 

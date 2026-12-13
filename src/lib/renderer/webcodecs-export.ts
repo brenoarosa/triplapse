@@ -2,6 +2,7 @@ import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
+import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import { loadThemedMapStyle } from '@/lib/map/styles';
 import {
   ensureTileCacheProtocol,
@@ -393,6 +394,7 @@ async function createWorkerEncoderPipeline(params: {
   photos: Array<{ id: string; bitmap: ImageBitmap }>;
   previewWidth: number;
   previewHeight: number;
+  locale: Locale;
   onAck: (frameIndex: number, previewBitmap?: ImageBitmap) => void;
   signal?: AbortSignal;
 }): Promise<WorkerPipelineHandle> {
@@ -469,6 +471,7 @@ async function createWorkerEncoderPipeline(params: {
       fonts,
       previewWidth: params.previewWidth,
       previewHeight: params.previewHeight,
+      locale: params.locale,
     } satisfies FrameEncoderInMessage,
     initTransfer
   );
@@ -526,6 +529,7 @@ export interface ExportTripVideoOptions {
   mapHostEl?: HTMLElement | null;
   /** Optional visible Canvas2D live render monitor displaying each encoded frame in real time. */
   previewCanvasEl?: HTMLCanvasElement | null;
+  locale?: Locale;
   signal?: AbortSignal;
 }
 
@@ -540,7 +544,17 @@ export interface ExportTripVideoOptions {
  *              H.264 `VideoEncoder` + `mp4-muxer` overlapped via zero-copy `ImageBitmap` transfers.
  */
 export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<ExportVideoResult> {
-  const { project, config, getPhotoBlob, onProgress, mapHostEl, previewCanvasEl, signal } = options;
+  const {
+    project,
+    config,
+    getPhotoBlob,
+    onProgress,
+    mapHostEl,
+    previewCanvasEl,
+    locale = DEFAULT_LOCALE,
+    signal,
+  } = options;
+  const { exportModal: tExport } = getMessages(locale);
   const fps = config.fps;
   const spec = getExportDimensions(config.aspectRatio, config.quality, fps);
 
@@ -561,12 +575,12 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
     percent: 0,
     elapsedMs: 0,
     etaMs: null,
-    message: 'Probing hardware H.264 encoder…',
+    message: tExport.statusProbingEncoder,
   });
 
-  const cap = await probeWebCodecsH264(width, height, spec.bitrate, fps);
+  const cap = await probeWebCodecsH264(width, height, spec.bitrate, fps, locale);
   if (!cap.supported || !cap.codec) {
-    throw new Error(cap.reason ?? 'WebCodecs H.264 export is unavailable in this browser.');
+    throw new Error(cap.reason ?? tExport.capabilityUnavailableFallback);
   }
 
   onProgress({
@@ -576,7 +590,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
     percent: 3,
     elapsedMs: performance.now() - startedAt,
     etaMs: null,
-    message: 'Decoding trip photos for collage compositing…',
+    message: tExport.statusDecodingPhotos,
   });
 
   const featuredIds = Array.from(
@@ -643,7 +657,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
 
   try {
     const style = await loadThemedMapStyle(project.settings.mapTheme);
-    const firstFrame = computeFrameState(project, schedule, 0);
+    const firstFrame = computeFrameState(project, schedule, 0, locale);
 
     exportMap = new maplibregl.Map({
       container,
@@ -692,7 +706,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         etaMs: null,
         tilesCached: stats.cachedEntries,
         cacheHits: stats.cacheHits,
-        message: `Caching map tiles (${wIdx + 1}/${waypoints.length} poses · ${stats.cachedEntries} tiles ready)…`,
+        message: tExport.statusCachingTiles(wIdx + 1, waypoints.length, stats.cachedEntries),
       });
     }
 
@@ -745,6 +759,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
           photos: decodedPhotos,
           previewWidth: previewCanvasEl?.width ?? 0,
           previewHeight: previewCanvasEl?.height ?? 0,
+          locale,
           signal,
           onAck: (ackedFrameIndex, previewBitmap) => {
             if (previewBitmap) {
@@ -783,7 +798,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
                 tilesCached: stats.cachedEntries,
                 cacheHits: stats.cacheHits,
                 blankFramesRetried,
-                message: `Rendering frame ${ackedFrameIndex + 1} / ${totalFrames}…`,
+                message: tExport.statusRenderingFrame(ackedFrameIndex + 1, totalFrames),
               });
             }
           },
@@ -826,7 +841,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         }
 
         const timeMs = (i * 1000) / fps;
-        const frameState = computeFrameState(project, schedule, timeMs);
+        const frameState = computeFrameState(project, schedule, timeMs, locale);
 
         // 1. Single-paint verified WebGL map frame on main thread
         const tMap0 = performance.now();
@@ -941,7 +956,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         percent: 98,
         elapsedMs: performance.now() - startedAt,
         etaMs: 200,
-        message: 'Finalizing MP4 container…',
+        message: tExport.statusFinalizingMp4,
       });
 
       const finalized = await workerPipeline.finalize();
@@ -992,7 +1007,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         if (encoderError) throw encoderError;
 
         const timeMs = (i * 1000) / fps;
-        const frameState = computeFrameState(project, schedule, timeMs);
+        const frameState = computeFrameState(project, schedule, timeMs, locale);
 
         const tMap0 = performance.now();
         let tilesReady = true;
@@ -1067,7 +1082,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         );
         ctx.clearRect(0, 0, width, height);
         ctx.drawImage(exportMap.getCanvas(), 0, 0, width, height);
-        drawFrameOverlay(ctx, width, height, project, frameState, projected, bitmaps);
+        drawFrameOverlay(ctx, width, height, project, frameState, projected, bitmaps, { locale });
         if (previewCtx && previewCanvasEl && (i % previewStride === 0 || i === totalFrames - 1)) {
           previewCtx.clearRect(0, 0, previewCanvasEl.width, previewCanvasEl.height);
           previewCtx.drawImage(
@@ -1112,7 +1127,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
             tilesCached: stats.cachedEntries,
             cacheHits: stats.cacheHits,
             blankFramesRetried,
-            message: `Rendering frame ${i + 1} / ${totalFrames}…`,
+            message: tExport.statusRenderingFrame(i + 1, totalFrames),
           });
           await sleep(0);
         }
@@ -1125,7 +1140,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
         percent: 98,
         elapsedMs: performance.now() - startedAt,
         etaMs: 200,
-        message: 'Finalizing MP4 container…',
+        message: tExport.statusFinalizingMp4,
       });
 
       const tFlush0 = performance.now();
@@ -1178,7 +1193,7 @@ export async function exportTripToMp4(options: ExportTripVideoOptions): Promise<
       tilesCached: finalStats.cachedEntries,
       cacheHits: finalStats.cacheHits,
       blankFramesRetried,
-      message: 'Export complete!',
+      message: tExport.statusComplete,
     });
 
     return { blob: mp4Blob, diagnostics };

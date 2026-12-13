@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
 import { assembleTripProject } from '@/lib/intelligence/trip-assembler';
@@ -137,16 +138,19 @@ export function getDemoCoverUrl(trip: DemoTripSummary): string {
  */
 export async function createDemoTrip(
   slug: DemoTripSlug = 'japan-autumn',
-  onStatus?: (msg: string) => void
+  onStatus?: (msg: string) => void,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<TripProject> {
   const spec = DEMO_TRIPS.find((t) => t.slug === slug) ?? DEMO_TRIPS[0];
+  const t = getMessages(locale);
+  const demoTitle = t.demoTrips[spec.slug].title;
   const tripId = `demo-${spec.slug}-${Date.now()}`;
 
   const photos: PhotoAsset[] = [];
 
   for (let i = 0; i < spec.filenames.length; i++) {
     const filename = spec.filenames[i];
-    onStatus?.(`Loading ${spec.title} photos (${i + 1}/${spec.filenames.length})…`);
+    onStatus?.(t.importWizard.busyLoadingSamplePhotos(demoTitle, i + 1, spec.filenames.length));
     const res = await fetch(getDemoPhotoUrl(spec.slug, filename));
     if (!res.ok) continue;
     const rawBlob = await res.blob();
@@ -182,13 +186,14 @@ export async function createDemoTrip(
     preferredModes[idx] = mode;
   });
 
-  onStatus?.('Building your 3D trip map…');
+  onStatus?.(t.importWizard.busyBuildingMap);
   const project = await assembleTripProject({
     tripId,
-    title: spec.title,
+    title: demoTitle,
     photos,
     preferredModes,
     allowNetworkGeocoding: false,
+    locale,
   });
 
   project.settings.mapTheme = spec.recommendedTheme;

@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
 import type { TripProject } from '@/types/trip';
 import { getAllTripAssets, saveAssetBlob, saveTrip } from './db';
@@ -23,16 +24,20 @@ export async function exportTripBackupZip(trip: TripProject): Promise<Blob> {
 /**
  * Import a `.triplapse.zip` backup file into IndexedDB under a fresh unique trip ID.
  */
-export async function importTripBackupZip(file: File | Blob): Promise<TripProject> {
+export async function importTripBackupZip(
+  file: File | Blob,
+  locale: Locale = DEFAULT_LOCALE
+): Promise<TripProject> {
+  const t = getMessages(locale);
   const zip = await JSZip.loadAsync(file);
   const projectFile = zip.file('project.json');
   if (!projectFile) {
-    throw new Error("This file doesn't look like a saved Triplapse trip.");
+    throw new Error(t.importWizard.errorInvalidBackupFile);
   }
 
   const parsed = JSON.parse(await projectFile.async('text')) as TripProject;
   if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.stops)) {
-    throw new Error("This saved trip file couldn't be opened or is from an unsupported version.");
+    throw new Error(t.importWizard.errorUnsupportedBackup);
   }
 
   const newTripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

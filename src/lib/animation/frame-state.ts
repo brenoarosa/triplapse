@@ -1,5 +1,6 @@
 import { getVisualLegPath } from '@/lib/geo/curve';
 import { computeBounds, computeBoundsDiagonalKm, samplePolyline } from '@/lib/geo/math';
+import { DEFAULT_LOCALE, getIntlLocale, type Locale } from '@/lib/i18n';
 import type { FrameState, RenderSchedule, RevealedLegState } from '@/types/render';
 import type { AspectRatio, GeoPoint, TripProject, TripStop } from '@/types/trip';
 import { clamp01, easeInOutCubic, easeOutCubic, lerp } from './easing';
@@ -59,8 +60,8 @@ function computeOverviewCamera(
   };
 }
 
-function formatStopDateRange(startMs: number, endMs: number): string {
-  const fmt = new Intl.DateTimeFormat('en-US', {
+function formatStopDateRange(startMs: number, endMs: number, locale: Locale): string {
+  const fmt = new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
@@ -92,7 +93,8 @@ function computeTripStats(project: TripProject) {
 export function computeFrameState(
   project: TripProject,
   schedule: RenderSchedule,
-  rawTimeMs: number
+  rawTimeMs: number,
+  locale: Locale = DEFAULT_LOCALE
 ): FrameState {
   const totalDurationMs = schedule.totalDurationMs;
   const timeMs = Math.max(0, Math.min(totalDurationMs, rawTimeMs));
@@ -203,7 +205,7 @@ export function computeFrameState(
               stopId: stop.id,
               stopName: stop.name,
               region: stop.region,
-              dateLabel: formatStopDateRange(stop.startMs, stop.endMs),
+              dateLabel: formatStopDateRange(stop.startMs, stop.endMs, locale),
               layout: stop.collageLayout,
               photoIds: stop.featuredPhotoIds,
               phase,

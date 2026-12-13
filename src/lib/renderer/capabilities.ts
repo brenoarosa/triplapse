@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import type { WebCodecsCapability } from '@/types/render';
 
 const CANDIDATE_H264_CODECS = [
@@ -20,16 +21,18 @@ export async function probeWebCodecsH264(
   width: number,
   height: number,
   bitrate: number,
-  fps = 30
+  fps = 30,
+  locale: Locale = DEFAULT_LOCALE
 ): Promise<WebCodecsCapability> {
+  const { exportModal } = getMessages(locale);
+
   if (typeof window === 'undefined') {
-    return { supported: false, reason: 'Export is only available in a browser environment.' };
+    return { supported: false, reason: exportModal.capabilityBrowserOnly };
   }
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
     return {
       supported: false,
-      reason:
-        'This browser does not support WebCodecs VideoEncoder. Please use Chrome, Edge, Safari 16.4+, or Firefox 130+.',
+      reason: exportModal.capabilityNoWebCodecs,
     };
   }
 
@@ -53,7 +56,6 @@ export async function probeWebCodecsH264(
 
   return {
     supported: false,
-    reason:
-      'No supported H.264 encoder profile was found for this resolution. Try switching to 720p or updating your browser.',
+    reason: exportModal.capabilityNoH264Profile,
   };
 }

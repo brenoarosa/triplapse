@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { probeWebCodecsH264 } from '@/lib/renderer/capabilities';
 import { exportTripToMp4 } from '@/lib/renderer/webcodecs-export';
@@ -35,6 +36,7 @@ function formatDurationSec(ms: number): string {
 }
 
 export function ExportModal({ project, open, onClose }: ExportModalProps) {
+  const { locale, t } = useI18n();
   const [quality, setQuality] = useState<'1080p' | '720p'>('1080p');
   const [fps, setFps] = useState<30 | 60>(30);
   const [capability, setCapability] = useState<WebCodecsCapability | null>(null);
@@ -66,13 +68,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    probeWebCodecsH264(spec.width, spec.height, spec.bitrate, fps).then((cap) => {
+    probeWebCodecsH264(spec.width, spec.height, spec.bitrate, fps, locale).then((cap) => {
       if (!cancelled) setCapability(cap);
     });
     return () => {
       cancelled = true;
     };
-  }, [open, spec.width, spec.height, spec.bitrate, fps]);
+  }, [open, spec.width, spec.height, spec.bitrate, fps, locale]);
 
   useEffect(() => {
     return () => {
@@ -108,7 +110,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
       percent: 0,
       elapsedMs: 0,
       etaMs: null,
-      message: 'Initializing local map tile cache…',
+      message: t.exportModal.statusInitTileCache,
     });
 
     // Wait one tick for React to mount mapHostRef inside the viewport
@@ -126,6 +128,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
         onProgress: setProgress,
         mapHostEl: mapHostRef.current,
         previewCanvasEl: liveMonitorCanvasRef.current,
+        locale,
         signal: controller.signal,
       });
 
@@ -142,10 +145,10 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
           percent: 0,
           elapsedMs: 0,
           etaMs: null,
-          message: 'Export cancelled.',
+          message: t.exportModal.statusCancelled,
         });
       } else {
-        setErrorMsg(err instanceof Error ? err.message : 'Video export failed.');
+        setErrorMsg(err instanceof Error ? err.message : t.exportModal.errorExportFailed);
         setProgress(null);
       }
     } finally {
@@ -183,10 +186,8 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
               <Film className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-display text-sm font-bold text-ink">Export Silent MP4 Video</h3>
-              <p className="text-[11px] text-ink-muted">
-                Two-phase local tile cache + strict frame-verified WebCodecs H.264
-              </p>
+              <h3 className="font-display text-sm font-bold text-ink">{t.exportModal.title}</h3>
+              <p className="text-[11px] text-ink-muted">{t.exportModal.subtitle}</p>
             </div>
           </div>
 
@@ -208,6 +209,10 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 {(['1080p', '720p'] as const).map((q) => {
                   const s = getExportDimensions(project.settings.aspectRatio, q);
                   const active = quality === q;
+                  const tag =
+                    q === '1080p'
+                      ? t.exportModal.resolutionTagHd
+                      : t.exportModal.resolutionTagFast;
                   return (
                     <button
                       key={q}
@@ -224,11 +229,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                         <span className="font-display text-sm font-bold">{q}</span>
                         {q === '1080p' && (
                           <span className="rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] text-accent-text">
-                            Recommended
+                            {t.exportModal.recommended}
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 font-mono text-[11px] text-ink-muted">{s.label}</div>
+                      <div className="mt-1 font-mono text-[11px] text-ink-muted">
+                        {s.width} × {s.height} ({tag})
+                      </div>
                     </button>
                   );
                 })}
@@ -236,12 +243,10 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
 
               {/* Frame Rate Selector */}
               <div className="grid grid-cols-2 gap-2.5">
-                {(
-                  [
-                    { val: 30 as const, label: '30 fps', sub: 'Standard · Faster render' },
-                    { val: 60 as const, label: '60 fps', sub: 'Ultra-smooth motion' },
-                  ]
-                ).map((opt) => {
+                {[
+                  { val: 30 as const, label: '30 fps', sub: t.exportModal.fps30Sub },
+                  { val: 60 as const, label: '60 fps', sub: t.exportModal.fps60Sub },
+                ].map((opt) => {
                   const active = fps === opt.val;
                   return (
                     <button
@@ -259,7 +264,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                         <span className="font-mono text-xs font-bold">{opt.label}</span>
                         {opt.val === 60 && (
                           <span className="rounded bg-info-soft px-1.5 py-0.5 font-mono text-[10px] text-info-text">
-                            Smooth
+                            {t.exportModal.smoothBadge}
                           </span>
                         )}
                       </div>
@@ -271,9 +276,9 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
 
               {/* Specs Strip */}
               <div className="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 font-mono text-xs text-ink-secondary">
-                <span>Duration: {formatDurationSec(schedule.totalDurationMs)}</span>
-                <span>{fps} fps H.264</span>
-                <span>Est. ~{estMb} MB</span>
+                <span>{t.exportModal.durationLabel(formatDurationSec(schedule.totalDurationMs))}</span>
+                <span>{t.exportModal.fpsCodecLabel(fps)}</span>
+                <span>{t.exportModal.estimatedSize(estMb)}</span>
               </div>
 
               {capability && !capability.supported && (
@@ -309,7 +314,9 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                         }`}
                       />
                       <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur">
-                        {progress.phase === 'caching' ? 'Phase 1 · Caching Tiles' : 'Phase 2 · Encoding'}
+                        {progress.phase === 'caching'
+                          ? t.exportModal.phase1Caching
+                          : t.exportModal.phase2Encoding}
                       </span>
                     </div>
                   </div>
@@ -337,13 +344,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       />
                     </div>
                     <div className="flex justify-between font-mono text-[11px] text-ink-faint">
-                      <span>Elapsed: {formatDurationSec(progress.elapsedMs)}</span>
+                      <span>{t.exportModal.elapsed(formatDurationSec(progress.elapsedMs))}</span>
                       <span>
                         {progress.tilesCached !== undefined
-                          ? `${progress.tilesCached} tiles cached`
+                          ? t.exportModal.tilesCached(progress.tilesCached)
                           : ''}
                         {progress.etaMs !== null
-                          ? ` · ETA ~${formatDurationSec(progress.etaMs)}`
+                          ? ` · ${t.exportModal.eta(formatDurationSec(progress.etaMs))}`
                           : ''}
                       </span>
                     </div>
@@ -365,7 +372,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                     onClick={() => abortRef.current?.abort()}
                     className="rounded-xl border border-border-strong bg-surface-subtle px-4 py-2 text-xs font-medium text-ink-secondary hover:bg-surface-hover"
                   >
-                    Cancel Render
+                    {t.exportModal.cancelRender}
                   </button>
                 ) : (
                   <>
@@ -374,7 +381,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       onClick={handleClose}
                       className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                     >
-                      Close
+                      {t.exportModal.close}
                     </button>
                     <button
                       type="button"
@@ -383,7 +390,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-5 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110 disabled:opacity-40"
                     >
                       <Film className="h-4 w-4" />
-                      Render {quality} · {fps}fps MP4
+                      {t.exportModal.renderButton(quality, fps)}
                     </button>
                   </>
                 )}
@@ -396,7 +403,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 font-medium">
                     <CheckCircle2 className="h-4 w-4 text-success-text" />
-                    MP4 ready ({mp4SizeMb} MB · {spec.width}×{spec.height} · {fps}fps)
+                    {t.exportModal.mp4Ready(mp4SizeMb, spec.width, spec.height, fps)}
                   </span>
                   <button
                     type="button"
@@ -408,7 +415,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                     }}
                     className="text-success-text underline hover:opacity-80"
                   >
-                    Render again
+                    {t.exportModal.renderAgain}
                   </button>
                 </div>
 
@@ -417,25 +424,35 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="inline-flex items-center gap-1">
                         <ShieldCheck className="h-3 w-3" />
-                        {diagnostics.verifiedFrames}/{diagnostics.totalFrames} frames map-verified
+                        {t.exportModal.framesVerified(
+                          diagnostics.verifiedFrames,
+                          diagnostics.totalFrames
+                        )}
                       </span>
-                      <span>· {diagnostics.tilesCached} tiles cached</span>
-                      <span>· {diagnostics.unverifiedFrames} blank frames</span>
-                      <span>· {formatDurationSec(diagnostics.elapsedMs)} total</span>
+                      <span>· {t.exportModal.tilesCached(diagnostics.tilesCached)}</span>
+                      <span>· {t.exportModal.blankFrames(diagnostics.unverifiedFrames)}</span>
+                      <span>
+                        · {t.exportModal.totalElapsed(formatDurationSec(diagnostics.elapsedMs))}
+                      </span>
                     </div>
                     <div
                       data-testid="export-benchmark-stats"
                       className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-success-text opacity-80"
                     >
                       <span>{diagnostics.pipelineMode}</span>
-                      <span>· Render+Encode: {(diagnostics.renderEncodeMs / 1000).toFixed(2)}s</span>
-                      <span>· {diagnostics.renderFps} fps</span>
-                      <span>· {diagnostics.avgFrameMs} ms/frame</span>
                       <span>
-                        · map {(diagnostics.stageTimingMs.mapPaintMs / 1000).toFixed(1)}s / probe{' '}
-                        {(diagnostics.stageTimingMs.blankProbeMs / 1000).toFixed(1)}s / overlay{' '}
-                        {(diagnostics.stageTimingMs.compositeMs / 1000).toFixed(1)}s / encode{' '}
-                        {(diagnostics.stageTimingMs.encodeMuxMs / 1000).toFixed(1)}s
+                        · {t.exportModal.renderEncodeStat((diagnostics.renderEncodeMs / 1000).toFixed(2))}
+                      </span>
+                      <span>· {diagnostics.renderFps} fps</span>
+                      <span>· {t.exportModal.avgFrameStat(diagnostics.avgFrameMs)}</span>
+                      <span>
+                        ·{' '}
+                        {t.exportModal.stageTimingStat(
+                          (diagnostics.stageTimingMs.mapPaintMs / 1000).toFixed(1),
+                          (diagnostics.stageTimingMs.blankProbeMs / 1000).toFixed(1),
+                          (diagnostics.stageTimingMs.compositeMs / 1000).toFixed(1),
+                          (diagnostics.stageTimingMs.encodeMuxMs / 1000).toFixed(1)
+                        )}
                       </span>
                     </div>
                   </div>
@@ -452,7 +469,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                   onClick={handleClose}
                   className="rounded-xl border border-border-subtle px-4 py-2 text-xs font-medium text-ink-muted hover:text-ink"
                 >
-                  Back to Studio
+                  {t.exportModal.backToStudio}
                 </button>
                 <button
                   type="button"
@@ -460,7 +477,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                   className="inline-flex items-center gap-2 rounded-xl bg-success px-5 py-2 font-display text-xs font-semibold text-success-fg shadow-lg transition hover:brightness-110"
                 >
                   <Download className="h-4 w-4" />
-                  Download .mp4
+                  {t.exportModal.downloadMp4}
                 </button>
               </div>
             </div>

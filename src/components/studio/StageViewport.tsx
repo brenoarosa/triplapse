@@ -3,6 +3,7 @@
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import { Crosshair } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { loadThemedMapStyle } from '@/lib/map/styles';
@@ -19,6 +20,7 @@ interface StageViewportProps {
 }
 
 export function StageViewport({ bitmaps }: StageViewportProps) {
+  const { locale, t } = useI18n();
   const project = useStudioStore((s) => s.project);
   const selectedStopId = useStudioStore((s) => s.selectedStopId);
   const isPlaying = useStudioStore((s) => s.isPlaying);
@@ -183,7 +185,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
   // Render helper: sync MapLibre camera + draw projected Canvas2D routes, pins, collages & HUD
   const drawAtTime = (timeMs: number) => {
     if (!project || !schedule) return;
-    const frame = computeFrameState(project, schedule, timeMs);
+    const frame = computeFrameState(project, schedule, timeMs, locale);
     const map = mapRef.current;
 
     if (map && mapReadyRef.current && map.isStyleLoaded()) {
@@ -216,7 +218,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
       frame,
       map && mapReadyRef.current ? map : null,
       bitmaps,
-      { clearFirst: true }
+      { clearFirst: true, locale }
     );
   };
 
@@ -231,7 +233,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
       map.off('idle', onRender);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTimeMs, project, schedule, stageSize.width, stageSize.height, bitmaps, mapLoading]);
+  }, [currentTimeMs, project, schedule, stageSize.width, stageSize.height, bitmaps, mapLoading, locale]);
 
   // Smooth requestAnimationFrame playback loop
   useEffect(() => {
@@ -291,7 +293,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
             <div className="absolute bottom-[16%] right-0 top-[46%] w-[15%] border-l border-dashed border-amber-400/60 bg-amber-500/10" />
             <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-amber-400/60 bg-amber-500/10">
               <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                Covered by Reels / TikTok UI
+                {t.stage.coveredBySocialUi}
               </span>
             </div>
           </div>
@@ -300,13 +302,13 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         {isPinPickingMode && (
           <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg shadow-lg">
             <Crosshair className="h-3.5 w-3.5" />
-            Click anywhere on the map to move this stop pin
+            {t.stage.pinPickingBanner}
           </div>
         )}
 
         {mapLoading && (
           <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur">
-            Loading map…
+            {t.stage.loadingMap}
           </div>
         )}
       </div>

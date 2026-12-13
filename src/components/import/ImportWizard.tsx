@@ -14,6 +14,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { PlaceSearchInput } from '@/components/common/PlaceSearchInput';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import {
   createDemoTrip,
   DEMO_TRIPS,
@@ -51,10 +52,11 @@ interface QuickStopRow {
 
 export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) {
   const router = useRouter();
+  const { locale, t } = useI18n();
 
   const [tripTitle, setTripTitle] = useState('');
   const [stagedPhotos, setStagedPhotos] = useState<StagedPhoto[]>([]);
-  const [photoStatus, setPhotoStatus] = useState<string | null>(null);
+  const [lastAddedCount, setLastAddedCount] = useState<number | null>(null);
 
   const [quickText, setQuickText] = useState('');
   const [quickStops, setQuickStops] = useState<QuickStopRow[]>([]);
@@ -76,19 +78,19 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
     // If the user drops/picks a portable Triplapse backup file here, restore it directly
     if (files.length === 1 && files[0].name.toLowerCase().endsWith('.triplapse.zip')) {
-      setBusyMessage(`Restoring ${files[0].name}…`);
+      setBusyMessage(t.importWizard.busyRestoringFile(files[0].name));
       try {
-        const restored = await importTripBackupZip(files[0]);
+        const restored = await importTripBackupZip(files[0], locale);
         onTripCreated?.();
         router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : 'Failed to restore trip backup.');
+        setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorOpenSavedTrip);
         setBusyMessage(null);
       }
       return;
     }
 
-    setBusyMessage('Reading your photos…');
+    setBusyMessage(t.importWizard.busyReadingPhotos);
 
     const added: StagedPhoto[] = [];
     const tempTripId = 'staged';
@@ -99,11 +101,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         const lower = file.name.toLowerCase();
 
         if (lower.endsWith('.zip')) {
-          setBusyMessage(`Opening ${file.name}…`);
+          setBusyMessage(t.importWizard.busyOpeningFile(file.name));
           const zipPhotos = await extractPhotosFromZip(file);
           for (let j = 0; j < zipPhotos.length; j++) {
             const zp = zipPhotos[j];
-            setBusyMessage(`Preparing photo ${j + 1} of ${zipPhotos.length}…`);
+            setBusyMessage(t.importWizard.busyPreparingPhoto(j + 1, zipPhotos.length));
             const rawBlob = new Blob([zp.bytes as unknown as BlobPart], { type: zp.mimeType });
             const processed = await processImageInBrowser(rawBlob);
             added.push({
@@ -126,7 +128,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             });
           }
         } else if (/\.(jpe?g|png|webp|heic|heif)$/i.test(lower)) {
-          setBusyMessage(`Preparing photo ${i + 1} of ${files.length}…`);
+          setBusyMessage(t.importWizard.busyPreparingPhoto(i + 1, files.length));
           const exif = await extractExifMetadata(file);
           const processed = await processImageInBrowser(file);
           added.push({
@@ -150,9 +152,9 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       }
 
       setStagedPhotos((prev) => [...prev, ...added]);
-      setPhotoStatus(`Added ${added.length} photo${added.length === 1 ? '' : 's'}`);
+      setLastAddedCount(added.length);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to read uploaded photos.');
+      setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorReadPhotos);
     } finally {
       setBusyMessage(null);
     }
@@ -175,7 +177,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
       for (let i = 0; i < parsed.length; i++) {
         const item = parsed[i];
-        const hits = await searchPlaces(item.name, { allowNetwork: true, limit: 1 });
+        const hits = await searchPlaces(item.name, { allowNetwork: true, limit: 1, locale });
         if (hits.length === 0) continue;
         const startIso = item.startDateIso ?? cursorDate.toISOString().slice(0, 10);
         const endIso = item.endDateIso ?? startIso;
@@ -193,18 +195,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       }
 
       if (resolvedRows.length === 0) {
-        setErrorMsg(
-          'Couldn\u2019t find any matching places from that list. Try adding city names like "Tokyo" or "Rome".'
-        );
+        setErrorMsg(t.importWizard.errorNoPlacesFound);
       } else {
         setQuickStops(resolvedRows);
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Couldn\u2019t read that itinerary. Try one stop per line, like "Oct 10-12 Tokyo".'
-      );
+      setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorParseItinerary);
     } finally {
       setParsingQuick(false);
     }
@@ -214,12 +210,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     setErrorMsg(null);
 
     if (stagedPhotos.length === 0 && quickStops.length === 0) {
-      setErrorMsg('Add some photos or at least one stop to get started.');
+      setErrorMsg(t.importWizard.errorNeedPhotosOrStop);
       return;
     }
 
     const tripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setBusyMessage('Mapping your stops and routes…');
+    setBusyMessage(t.importWizard.busyMappingStops);
 
     try {
       // 1. Save staged blobs into IndexedDB under the new tripId
@@ -262,12 +258,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         photos: photoAssets,
         manualStops,
         allowNetworkGeocoding: true,
+        locale,
       });
 
       if (project.stops.length === 0) {
-        setErrorMsg(
-          'None of these photos include location info. Add at least one stop in Step 2, then you can attach your photos to stops in the Studio.'
-        );
+        setErrorMsg(t.importWizard.errorNoLocationInfo);
         return;
       }
 
@@ -275,11 +270,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       onTripCreated?.();
       router.push(`/studio?id=${encodeURIComponent(project.id)}`);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : 'Something went wrong while creating your trip. Please try again.'
-      );
+      setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorCreateTrip);
     } finally {
       setBusyMessage(null);
     }
@@ -287,15 +278,15 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
   async function handleTryDemoTrip(slug: DemoTripSlug) {
     setErrorMsg(null);
-    const chosen = DEMO_TRIPS.find((t) => t.slug === slug);
+    const demoCopy = t.demoTrips[slug];
     setLoadingDemoSlug(slug);
-    setBusyMessage(`Loading ${chosen?.title ?? 'sample trip'}…`);
+    setBusyMessage(t.importWizard.busyLoadingSample(demoCopy.title));
     try {
-      const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg));
+      const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg), locale);
       onTripCreated?.();
       router.push(`/studio?id=${encodeURIComponent(demo.id)}`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample trip.');
+      setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorLoadSample);
       setBusyMessage(null);
       setLoadingDemoSlug(null);
     }
@@ -305,20 +296,20 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   const isBusy = Boolean(busyMessage);
 
   return (
-    <div className="space-y-6">
-      {/* Main 2-Column Ingestion Grid */}
+    <div className="space-y-5 sm:space-y-6">
+      {/* Main 2-Column Ingestion Grid — Primary CTA First for Mobile & Desktop */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* Card 1: Photos / Album ZIP / Takeout ZIP */}
         <div className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
                 <ImagePlus className="h-4 w-4 text-accent-text" />
-                1. Add Your Photos
+                {t.importWizard.step1Title}
               </span>
               {stagedPhotos.length > 0 && (
                 <span className="rounded-full bg-success-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-success-text">
-                  {stagedPhotos.length} photos ({gpsPhotoCount} with location)
+                  {t.importWizard.photosCountBadge(stagedPhotos.length, gpsPhotoCount)}
                 </span>
               )}
             </div>
@@ -341,17 +332,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
               className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle px-4 py-7 text-center transition hover:border-accent-border hover:bg-surface-hover sm:py-9"
             >
               <Upload className="mb-2 h-7 w-7 text-ink-muted transition group-hover:text-accent-text" />
-              <p className="text-sm font-medium text-ink">
-                Choose or drop photos, or a Google Photos ZIP
-              </p>
+              <p className="text-sm font-medium text-ink">{t.importWizard.dropzoneTitle}</p>
               <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg shadow-sm transition group-hover:bg-accent-hover">
                 <ImagePlus className="h-3.5 w-3.5" />
-                Select Photos or ZIP
+                {t.importWizard.selectPhotosButton}
               </span>
-              <p className="mt-2.5 text-xs text-ink-faint">
-                We automatically read photo dates and locations (including Google Takeout ZIPs).
-                Photos without a location can be placed on any stop later.
-              </p>
+              <p className="mt-2.5 text-xs text-ink-faint">{t.importWizard.dropzoneSubtitle}</p>
               <input
                 ref={photoInputRef}
                 type="file"
@@ -366,24 +352,24 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             </div>
           </div>
 
-          {photoStatus && (
+          {lastAddedCount !== null && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
               <span className="flex flex-wrap items-center gap-1.5 text-success-text">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                <span>{photoStatus}</span>
+                <span>{t.importWizard.addedPhotosStatus(lastAddedCount)}</span>
                 {stagedPhotos.length > 0 && gpsPhotoCount === 0 && (
-                  <span className="text-warn-text">— add stops in Step 2 to place them</span>
+                  <span className="text-warn-text">{t.importWizard.addStopsStep2Hint}</span>
                 )}
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setStagedPhotos([]);
-                  setPhotoStatus(null);
+                  setLastAddedCount(null);
                 }}
                 className="text-ink-faint hover:text-accent-text"
               >
-                Clear
+                {t.importWizard.clear}
               </button>
             </div>
           )}
@@ -392,21 +378,23 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         {/* Card 2: Manual Stops & Quick Itinerary Builder */}
         <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
                 <Calendar className="h-4 w-4 text-warn-text" />
-                2. Add Stops Yourself{' '}
-                <span className="font-sans text-xs font-normal text-ink-faint">(optional)</span>
+                {t.importWizard.step2Title}{' '}
+                <span className="font-sans text-xs font-normal text-ink-faint">
+                  {t.importWizard.optional}
+                </span>
               </span>
               {quickStops.length > 0 && (
                 <span className="rounded-full bg-warn-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-warn-text">
-                  {quickStops.length} stop{quickStops.length === 1 ? '' : 's'}
+                  {t.importWizard.stopsCountBadge(quickStops.length)}
                 </span>
               )}
             </div>
 
             <PlaceSearchInput
-              placeholder="Search & add a city or landmark (e.g. São Paulo, Valparaíso)…"
+              placeholder={t.importWizard.placeSearchPlaceholder}
               onSelect={(place) => {
                 const last = quickStops[quickStops.length - 1];
                 const nextDate = last
@@ -477,15 +465,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             )}
 
             <div className="space-y-1.5 pt-1">
-              <label className="text-[11px] text-ink-faint">
-                Or paste your itinerary (helpful if your photos don&apos;t have locations):
-              </label>
+              <label className="text-[11px] text-ink-faint">{t.importWizard.pasteLabel}</label>
               <div className="flex gap-2">
                 <textarea
                   rows={2}
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
-                  placeholder={'Oct 10-12 Tokyo\nOct 13-14 Hakone (train)'}
+                  placeholder={t.importWizard.pastePlaceholder}
                   className="flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
                 />
                 <button
@@ -495,16 +481,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-warn-border bg-warn-soft px-3 text-xs font-semibold text-warn-text transition hover:brightness-110 disabled:opacity-40"
                 >
                   {parsingQuick ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Add Stops
+                  {t.importWizard.addStopsButton}
                 </button>
               </div>
             </div>
           </div>
 
-          <p className="text-[11px] text-ink-faint">
-            Leave blank if your photos already have locations — we&apos;ll map your stops
-            automatically. You can add stops or move pins anytime in the Studio.
-          </p>
+          <p className="text-[11px] text-ink-faint">{t.importWizard.step2FooterHint}</p>
         </div>
       </div>
 
@@ -514,7 +497,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           type="text"
           value={tripTitle}
           onChange={(e) => setTripTitle(e.target.value)}
-          placeholder="Optional trip title (e.g. Autumn in Japan 2025)…"
+          placeholder={t.importWizard.tripTitlePlaceholder}
           className="flex-1 rounded-xl border border-border-strong bg-surface-subtle px-3.5 py-2.5 text-sm text-ink placeholder-ink-faint outline-none focus:border-accent-border"
         />
 
@@ -532,7 +515,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           ) : (
             <>
               <Sparkles className="h-4 w-4" />
-              Create Trip Video
+              {t.importWizard.createTripVideoCta}
             </>
           )}
         </button>
@@ -554,11 +537,9 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             </div>
             <div>
               <div className="font-display text-sm font-semibold text-ink">
-                Or Try a Sample Trip
+                {t.importWizard.sampleTitle}
               </div>
-              <p className="text-xs text-ink-muted">
-                Pick any sample trip to preview how Triplapse maps your route and photos in 3D.
-              </p>
+              <p className="text-xs text-ink-muted">{t.importWizard.sampleSubtitle}</p>
             </div>
           </div>
 
@@ -572,6 +553,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
           {DEMO_TRIPS.map((demo) => {
+            const demoCopy = t.demoTrips[demo.slug];
             const isLoadingThis = loadingDemoSlug === demo.slug;
             return (
               <button
@@ -585,33 +567,37 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={getDemoCoverUrl(demo)}
-                    alt={demo.title}
+                    alt={demoCopy.title}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                   <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur">
-                    {demo.badge}
+                    {demoCopy.badge}
                   </span>
                   <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg opacity-95 shadow transition group-hover:bg-accent-hover">
                     {isLoadingThis ? (
                       <>
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        Loading…
+                        {t.importWizard.loadingShort}
                       </>
                     ) : (
                       <>
                         <Compass className="h-3 w-3" />
-                        Preview
+                        {t.importWizard.previewButton}
                       </>
                     )}
                   </span>
                 </div>
                 <div className="p-2 sm:p-2.5">
                   <div className="truncate font-display text-xs font-bold text-ink">
-                    {demo.title}
+                    {demoCopy.title}
                   </div>
-                  <div className="mt-0.5 truncate text-[11px] text-ink-muted">{demo.tagline}</div>
-                  <div className="mt-1 font-mono text-[10px] text-ink-faint">{demo.dateLabel}</div>
+                  <div className="mt-0.5 truncate text-[11px] text-ink-muted">
+                    {demoCopy.tagline}
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] text-ink-faint">
+                    {demoCopy.dateLabel}
+                  </div>
                 </div>
               </button>
             );

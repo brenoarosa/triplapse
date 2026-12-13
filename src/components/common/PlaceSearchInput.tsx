@@ -2,6 +2,7 @@
 
 import { Loader2, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 import { searchPlaces, type GeocodedPlace } from '@/lib/intelligence/geocoder';
 
 interface PlaceSearchInputProps {
@@ -11,10 +12,11 @@ interface PlaceSearchInputProps {
 }
 
 export function PlaceSearchInput({
-  placeholder = 'Search a city or landmark…',
+  placeholder,
   onSelect,
   className = '',
 }: PlaceSearchInputProps) {
+  const { locale, t } = useI18n();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeocodedPlace[]>([]);
   const [loading, setLoading] = useState(false);
@@ -33,7 +35,7 @@ export function PlaceSearchInput({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const hits = await searchPlaces(trimmed, { allowNetwork: true, limit: 5 });
+        const hits = await searchPlaces(trimmed, { allowNetwork: true, limit: 5, locale });
         if (!cancelled) {
           setResults(hits);
           setOpen(hits.length > 0);
@@ -47,7 +49,7 @@ export function PlaceSearchInput({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, locale]);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -68,7 +70,7 @@ export function PlaceSearchInput({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t.placeSearch.defaultPlaceholder}
           className="w-full rounded-xl border border-border-strong bg-surface-subtle py-2 pl-9 pr-8 text-sm text-ink placeholder-ink-faint outline-none transition focus:border-accent-border focus:ring-2 focus:ring-accent-soft"
         />
         {loading && (

@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import {
   drawFrameOverlay,
   type ProjectedFrameGeometry,
@@ -29,6 +30,7 @@ export type FrameEncoderInMessage =
       fonts: WorkerFontDescriptor[];
       previewWidth: number;
       previewHeight: number;
+      locale?: Locale;
     }
   | {
       type: 'frame';
@@ -59,6 +61,7 @@ function sleep(ms: number): Promise<void> {
 let width = 0;
 let height = 0;
 let project: TripProject | null = null;
+let locale: Locale = DEFAULT_LOCALE;
 let bitmaps: LoadedBitmapMap = new Map();
 let ownedPhotoBitmaps: ImageBitmap[] = [];
 
@@ -129,6 +132,7 @@ async function handleInit(msg: Extract<FrameEncoderInMessage, { type: 'init' }>)
   width = msg.width;
   height = msg.height;
   project = msg.project;
+  locale = msg.locale ?? DEFAULT_LOCALE;
   bitmaps = new Map();
   ownedPhotoBitmaps = [];
 
@@ -207,7 +211,9 @@ async function handleFrame(msg: Extract<FrameEncoderInMessage, { type: 'frame' }
     msg.mapBitmap.close();
   }
 
-  drawFrameOverlay(compositeCtx, width, height, project, msg.frameState, msg.projected, bitmaps);
+  drawFrameOverlay(compositeCtx, width, height, project, msg.frameState, msg.projected, bitmaps, {
+    locale,
+  });
 
   if (msg.wantPreview && previewCanvas && previewCtx) {
     previewCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);

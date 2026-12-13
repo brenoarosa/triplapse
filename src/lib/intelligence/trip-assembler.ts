@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, getIntlLocale, getMessages, type Locale } from '@/lib/i18n';
 import {
   DEFAULT_TRIP_SETTINGS,
   type GeoPoint,
@@ -26,15 +27,16 @@ export interface AssembleTripInput {
   manualStops?: ManualStopDraft[];
   preferredModes?: Partial<Record<number, TransportMode>>;
   allowNetworkGeocoding?: boolean;
+  locale?: Locale;
 }
 
-function formatSubtitle(stops: TripStop[]): string | undefined {
+function formatSubtitle(stops: TripStop[], locale: Locale): string | undefined {
   if (stops.length === 0) return undefined;
   const start = stops[0].startMs;
   const end = stops[stops.length - 1].endMs;
   if (!start || !end) return undefined;
 
-  const fmt = new Intl.DateTimeFormat('en-US', {
+  const fmt = new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -45,16 +47,17 @@ function formatSubtitle(stops: TripStop[]): string | undefined {
   return s === e ? s : `${s} – ${e}`;
 }
 
-function generateDefaultTitle(stops: TripStop[]): string {
-  if (stops.length === 0) return 'My Trip';
+function generateDefaultTitle(stops: TripStop[], locale: Locale): string {
+  const { tripDefaults } = getMessages(locale);
+  if (stops.length === 0) return tripDefaults.myTrip;
   const regions = Array.from(new Set(stops.map((s) => s.region).filter(Boolean)));
   if (regions.length === 1 && regions[0]) {
-    return `${regions[0]} Adventure`;
+    return tripDefaults.regionAdventure(regions[0]);
   }
   if (stops.length <= 3) {
     return stops.map((s) => s.name).join(' → ');
   }
-  return `${stops[0].name} to ${stops[stops.length - 1].name}`;
+  return tripDefaults.fromTo(stops[0].name, stops[stops.length - 1].name);
 }
 
 /**
@@ -103,6 +106,7 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
     for (let i = 0; i < stops.length; i++) {
       const geo = await reverseGeocode(stops[i].center, {
         allowNetwork: input.allowNetworkGeocoding ?? false,
+        locale: input.locale,
       });
       if (geo) {
         stops[i] = {
@@ -118,8 +122,9 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
   const legs = buildRouteLegs(stops, preferredModes);
 
   // Assemble final TripProject
-  const title = input.title?.trim() || generateDefaultTitle(stops);
-  const subtitle = formatSubtitle(stops);
+  const locale = input.locale ?? DEFAULT_LOCALE;
+  const title = input.title?.trim() || generateDefaultTitle(stops, locale);
+  const subtitle = formatSubtitle(stops, locale);
 
   return {
     id: input.tripId,

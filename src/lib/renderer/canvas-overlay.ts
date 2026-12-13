@@ -1,6 +1,13 @@
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { getVisualLegPath } from '@/lib/geo/curve';
 import { haversineKm, lerpGeo, slicePolyline } from '@/lib/geo/math';
+import {
+  DEFAULT_LOCALE,
+  formatNumber,
+  getIntlLocale,
+  getMessages,
+  type Locale,
+} from '@/lib/i18n';
 import { MAP_THEMES, type MapThemePalette } from '@/lib/map/styles';
 import type { FrameState } from '@/types/render';
 import type { GeoPoint, TransportMode, TripProject } from '@/types/trip';
@@ -29,8 +36,8 @@ function isProjectedGeometry(
   return source !== null && 'upcomingLegs' in source && Array.isArray(source.upcomingLegs);
 }
 
-function formatHudDate(ms: number): string {
-  return new Intl.DateTimeFormat('en-US', {
+function formatHudDate(ms: number, locale: Locale): string {
+  return new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -382,7 +389,8 @@ function drawTimelineHud(
   height: number,
   project: TripProject,
   frame: FrameState,
-  palette: MapThemePalette
+  palette: MapThemePalette,
+  locale: Locale
 ): void {
   const s = computeOverlayScale(width, height);
   const ratio = width / Math.max(1, height);
@@ -428,7 +436,7 @@ function drawTimelineHud(
   ctx.fillStyle = palette.accent;
   ctx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
   ctx.textAlign = 'right';
-  ctx.fillText(formatHudDate(frame.currentDateMs), hudX + hudW - padX, hudY + 34 * s);
+  ctx.fillText(formatHudDate(frame.currentDateMs, locale), hudX + hudW - padX, hudY + 34 * s);
 
   const barX = hudX + padX;
   const barY = hudY + 68 * s;
@@ -467,10 +475,12 @@ function drawIntroCard(
   height: number,
   project: TripProject,
   opacity: number,
-  palette: MapThemePalette
+  palette: MapThemePalette,
+  locale: Locale
 ): void {
   if (opacity <= 0.01) return;
   const s = computeOverlayScale(width, height);
+  const t = getMessages(locale);
 
   ctx.save();
   ctx.globalAlpha = opacity;
@@ -488,7 +498,7 @@ function drawIntroCard(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  const pillText = `${project.stops.length} STOPS  •  ${project.photos.length} MEMORIES`;
+  const pillText = t.videoOverlay.introPill(project.stops.length, project.photos.length);
   ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
   const pillW = ctx.measureText(pillText).width + 48 * s;
   const pillH = 48 * s;
@@ -522,10 +532,12 @@ function drawOutroStatsCard(
   height: number,
   project: TripProject,
   frame: FrameState,
-  palette: MapThemePalette
+  palette: MapThemePalette,
+  locale: Locale
 ): void {
   const outro = frame.outroState;
   if (!outro || outro.opacity <= 0.01) return;
+  const t = getMessages(locale);
 
   const s = computeOverlayScale(width, height);
   const ratio = width / Math.max(1, height);
@@ -574,10 +586,10 @@ function drawOutroStatsCard(
   const countUp = outro.revealProgress;
 
   const metrics = [
-    { value: `${Math.round(distVal * countUp).toLocaleString()}`, label: distUnit },
-    { value: `${Math.max(1, Math.round(outro.stats.days * countUp))}`, label: 'DAYS' },
-    { value: `${Math.max(1, Math.round(outro.stats.stops * countUp))}`, label: 'STOPS' },
-    { value: `${Math.max(1, Math.round(outro.stats.photos * countUp))}`, label: 'PHOTOS' },
+    { value: formatNumber(Math.round(distVal * countUp), locale), label: distUnit },
+    { value: `${Math.max(1, Math.round(outro.stats.days * countUp))}`, label: t.videoOverlay.statDays },
+    { value: `${Math.max(1, Math.round(outro.stats.stops * countUp))}`, label: t.videoOverlay.statStops },
+    { value: `${Math.max(1, Math.round(outro.stats.photos * countUp))}`, label: t.videoOverlay.statPhotos },
   ];
 
   const colW = (cardW - 48 * s) / 4;
@@ -638,12 +650,13 @@ export function drawFrameOverlay(
   frame: FrameState,
   mapOrProjected: MapLibreMap | ProjectedFrameGeometry | null,
   bitmaps: LoadedBitmapMap,
-  options?: { clearFirst?: boolean }
+  options?: { clearFirst?: boolean; locale?: Locale }
 ): void {
   if (options?.clearFirst) {
     ctx.clearRect(0, 0, width, height);
   }
 
+  const locale = options?.locale ?? DEFAULT_LOCALE;
   const palette = MAP_THEMES[project.settings.mapTheme];
   const s = computeOverlayScale(width, height);
   const projected =
@@ -750,18 +763,18 @@ export function drawFrameOverlay(
   if (project.settings.showTimelineHud && frame.introOpacity < 0.85) {
     ctx.save();
     ctx.globalAlpha = 1 - frame.introOpacity;
-    drawTimelineHud(ctx, width, height, project, frame, palette);
+    drawTimelineHud(ctx, width, height, project, frame, palette, locale);
     ctx.restore();
   }
 
   // 6. Intro Title Card
   if (project.settings.showIntro && frame.introOpacity > 0.01) {
-    drawIntroCard(ctx, width, height, project, frame.introOpacity, palette);
+    drawIntroCard(ctx, width, height, project, frame.introOpacity, palette, locale);
   }
 
   // 7. Outro Trip Stats Card
   if (project.settings.showOutroStats && frame.outroState) {
-    drawOutroStatsCard(ctx, width, height, project, frame, palette);
+    drawOutroStatsCard(ctx, width, height, project, frame, palette, locale);
   }
 
   // 8. Attribution Watermark
