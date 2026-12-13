@@ -27,7 +27,7 @@ import {
   dateIsoToLocalRangeMs,
   parseQuickItineraryText,
 } from '@/lib/ingestion/quick-itinerary';
-import { extractPhotosFromZip } from '@/lib/ingestion/zip-importer';
+import { streamPhotosFromZip } from '@/lib/ingestion/zip-importer';
 import { searchPlaces } from '@/lib/intelligence/geocoder';
 import { assembleTripProject, type ManualStopDraft } from '@/lib/intelligence/trip-assembler';
 import { saveTripWithAssets, type StoredAssetRecord } from '@/lib/storage/db';
@@ -102,10 +102,8 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
         if (lower.endsWith('.zip')) {
           setBusyMessage(t.importWizard.busyOpeningFile(file.name));
-          const zipPhotos = await extractPhotosFromZip(file);
-          for (let j = 0; j < zipPhotos.length; j++) {
-            const zp = zipPhotos[j];
-            setBusyMessage(t.importWizard.busyPreparingPhoto(j + 1, zipPhotos.length));
+          await streamPhotosFromZip(file, async (zp, j, total) => {
+            setBusyMessage(t.importWizard.busyPreparingPhoto(j + 1, total));
             const rawBlob = new Blob([zp.bytes as unknown as BlobPart], { type: zp.mimeType });
             const processed = await processImageInBrowser(rawBlob);
             added.push({
@@ -126,7 +124,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
               workingBlob: processed.workingBlob,
               thumbBlob: processed.thumbBlob,
             });
-          }
+          });
         } else if (/\.(jpe?g|png|webp|heic|heif)$/i.test(lower)) {
           setBusyMessage(t.importWizard.busyPreparingPhoto(i + 1, files.length));
           const exif = await extractExifMetadata(file);

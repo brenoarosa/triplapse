@@ -1,9 +1,27 @@
 import JSZip from 'jszip';
 import { isValidGeoPoint } from '@/lib/geo/math';
 import { extractExifMetadata } from './exif-reader';
+import {
+  getBinaryInputSize,
+  readZipEntryTextBounded,
+  readZipEntryUint8ArrayBounded,
+  ZipLimitError,
+} from './zip-limits';
 import type { GeoPoint, LocationSource, PhotoSource } from '@/types/trip';
 
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|heic|heif)$/i;
+
+export const ZIP_IMPORT_LIMITS = {
+  maxArchiveBytes: 512 * 1024 * 1024, // 512 MB compressed archive
+  maxEntries: 5000,
+  maxPhotos: 500,
+  maxSidecarBytes: 256 * 1024, // 256 KB per JSON sidecar
+  maxTotalSidecarBytes: 16 * 1024 * 1024, // 16 MB across all JSON sidecars
+  maxPhotoBytes: 50 * 1024 * 1024, // 50 MB per uncompressed photo
+  maxTotalUncompressedBytes: 512 * 1024 * 1024, // 512 MB cumulative uncompressed budget
+} as const;
+
+export type ZipImportLimits = Partial<{ [K in keyof typeof ZIP_IMPORT_LIMITS]: number }>;
 
 export interface ExtractedZipPhoto {
   filename: string;
@@ -72,13 +90,29 @@ function extractSidecarMeta(sidecar: TakeoutSidecar | undefined): {
   return { takenAtMs, location, caption };
 }
 
+function getPathBasename(relPath: string): string {
+  const parts = relPath.split(/[\\/]/);
+  return parts[parts.length - 1] || relPath;
+}
+
 /**
- * Unpack a Google Photos "Download all" album ZIP or a Google Takeout ZIP.
- * Automatically pairs `.json` / `.supplemental-metadata.json` sidecar files when present.
+ * Stream photos one at a time out of a Google Photos "Download all" album ZIP or
+ * Google Takeout ZIP while enforcing archive size, entry count, and uncompressed
+ * decompression ceilings (preventing zip-bomb and large-Takeout OOM crashes).
  */
-export async function extractPhotosFromZip(
-  input: File | Blob | Uint8Array | ArrayBuffer
-): Promise<ExtractedZipPhoto[]> {
+export async function streamPhotosFromZip(
+  input: File | Blob | Uint8Array | ArrayBuffer,
+  onPhoto: (photo: ExtractedZipPhoto, index: number, total: number) => Promise<void> | void,
+  limitOverrides?: ZipImportLimits
+): Promise<number> {
+  const limits = { ...ZIP_IMPORT_LIMITS, ...limitOverrides };
+  const archiveBytes = getBinaryInputSize(input);
+  if (archiveBytes > limits.maxArchiveBytes) {
+    throw new ZipLimitError(
+      `ZIP archive is too large (${Math.round(archiveBytes / (1024 * 1024))} MB; limit is ${Math.round(limits.maxArchiveBytes / (1024 * 1024))} MB).`
+    );
+  }
+
   const zip = await JSZip.loadAsync(input);
 
   // Index JSON sidecars by normalized path and basename
@@ -87,10 +121,16 @@ export async function extractPhotosFromZip(
 
   const jsonEntries: Array<{ path: string; obj: JSZip.JSZipObject }> = [];
   const imageEntries: Array<{ path: string; obj: JSZip.JSZipObject }> = [];
+  let totalEntries = 0;
 
   zip.forEach((relPath, obj) => {
+    totalEntries++;
+    if (totalEntries > limits.maxEntries) return;
     if (obj.dir) return;
-    if (relPath.startsWith('__MACOSX/') || relPath.split('/').some((seg) => seg.startsWith('.'))) {
+    if (
+      relPath.startsWith('__MACOSX/') ||
+      relPath.split(/[\\/]/).some((seg) => seg.startsWith('.'))
+    ) {
       return;
     }
     if (relPath.toLowerCase().endsWith('.json')) {
@@ -100,28 +140,62 @@ export async function extractPhotosFromZip(
     }
   });
 
+  if (totalEntries > limits.maxEntries) {
+    throw new ZipLimitError(
+      `ZIP archive contains too many entries (limit is ${limits.maxEntries}).`
+    );
+  }
+  if (imageEntries.length > limits.maxPhotos) {
+    throw new ZipLimitError(
+      `ZIP archive contains too many photos (${imageEntries.length}; limit is ${limits.maxPhotos}).`
+    );
+  }
+
+  let totalUncompressedBytes = 0;
+  let totalSidecarBytes = 0;
+
   for (const entry of jsonEntries) {
+    const remainingTotal = limits.maxTotalUncompressedBytes - totalUncompressedBytes;
+    const remainingSidecar = limits.maxTotalSidecarBytes - totalSidecarBytes;
+    const budget = Math.min(limits.maxSidecarBytes, remainingSidecar, remainingTotal);
+    if (budget <= 0) {
+      throw new ZipLimitError('ZIP archive exceeded the maximum allowed metadata size.');
+    }
+
     try {
-      const text = await entry.obj.async('text');
+      const text = await readZipEntryTextBounded(entry.obj, budget, entry.path);
+      const byteEstimate = new TextEncoder().encode(text).byteLength;
+      totalSidecarBytes += byteEstimate;
+      totalUncompressedBytes += byteEstimate;
+
       const parsed = JSON.parse(text) as TakeoutSidecar;
-      sidecarByPath.set(entry.path.toLowerCase(), parsed);
-      const base = entry.path.split('/').pop()?.toLowerCase();
-      if (base) sidecarByBasename.set(base, parsed);
-    } catch {
+      if (parsed && typeof parsed === 'object') {
+        const normalizedPath = entry.path.replace(/\\/g, '/').toLowerCase();
+        sidecarByPath.set(normalizedPath, parsed);
+        const base = getPathBasename(entry.path).toLowerCase();
+        if (base) sidecarByBasename.set(base, parsed);
+      }
+    } catch (err) {
+      if (err instanceof ZipLimitError) throw err;
       // Skip malformed JSON sidecars gracefully
     }
   }
 
   const hasTakeoutSidecars = sidecarByPath.size > 0;
-  const results: ExtractedZipPhoto[] = [];
+  const totalPhotos = imageEntries.length;
 
-  for (const entry of imageEntries) {
-    const bytes = await entry.obj.async('uint8array');
-    const filename = entry.path.split('/').pop() ?? entry.path;
+  for (let idx = 0; idx < totalPhotos; idx++) {
+    const entry = imageEntries[idx];
+    const remainingTotal = limits.maxTotalUncompressedBytes - totalUncompressedBytes;
+    const photoBudget = Math.min(limits.maxPhotoBytes, remainingTotal);
+    const bytes = await readZipEntryUint8ArrayBounded(entry.obj, photoBudget, entry.path);
+    totalUncompressedBytes += bytes.byteLength;
+
+    const filename = getPathBasename(entry.path);
     const exif = await extractExifMetadata(bytes);
 
     // Look up matching Takeout sidecar (`photo.jpg.supplemental-metadata.json` or `photo.jpg.json`)
-    const lowerPath = entry.path.toLowerCase();
+    const lowerPath = entry.path.replace(/\\/g, '/').toLowerCase();
     const lowerBase = filename.toLowerCase();
     const sidecar =
       sidecarByPath.get(`${lowerPath}.supplemental-metadata.json`) ??
@@ -145,18 +219,41 @@ export async function extractPhotosFromZip(
       locationConfidence = 0.95;
     }
 
-    results.push({
-      filename,
-      bytes,
-      mimeType: guessMimeType(filename),
-      source: hasTakeoutSidecars ? 'takeout' : 'zip',
-      takenAtMs,
-      location,
-      locationSource,
-      locationConfidence,
-      caption: sidecarMeta.caption,
-    });
+    await onPhoto(
+      {
+        filename,
+        bytes,
+        mimeType: guessMimeType(filename),
+        source: hasTakeoutSidecars ? 'takeout' : 'zip',
+        takenAtMs,
+        location,
+        locationSource,
+        locationConfidence,
+        caption: sidecarMeta.caption,
+      },
+      idx,
+      totalPhotos
+    );
   }
 
+  return totalPhotos;
+}
+
+/**
+ * Unpack a Google Photos "Download all" album ZIP or a Google Takeout ZIP.
+ * Automatically pairs `.json` / `.supplemental-metadata.json` sidecar files when present.
+ */
+export async function extractPhotosFromZip(
+  input: File | Blob | Uint8Array | ArrayBuffer,
+  limitOverrides?: ZipImportLimits
+): Promise<ExtractedZipPhoto[]> {
+  const results: ExtractedZipPhoto[] = [];
+  await streamPhotosFromZip(
+    input,
+    (photo) => {
+      results.push(photo);
+    },
+    limitOverrides
+  );
   return results;
 }
