@@ -62,7 +62,12 @@ async function fetchWithRetry(url: string, signal?: AbortSignal): Promise<Cached
       throw new DOMException('Tile fetch aborted', 'AbortError');
     }
     try {
-      const res = await fetch(url, { mode: 'cors', signal });
+      const res = await fetch(url, {
+        mode: 'cors',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal,
+      });
 
       // Empty ocean / out-of-bounds vector tiles can return 204 or 404 — cache as 0-byte empty tile
       if (res.status === 204 || (res.status === 404 && url.endsWith('.pbf'))) {

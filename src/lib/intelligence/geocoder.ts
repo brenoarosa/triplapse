@@ -98,12 +98,15 @@ export async function reverseGeocode(
   const allowNetwork = options?.allowNetwork ?? typeof window !== 'undefined';
 
   if (allowNetwork) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
       const url = `https://photon.komoot.io/reverse?lat=${pt.lat}&lon=${pt.lng}&lang=${photonLang}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
+      const res = await fetch(url, {
+        signal: controller.signal,
+        referrerPolicy: 'no-referrer',
+        credentials: 'omit',
+      });
 
       if (res.ok) {
         const data = (await res.json()) as {
@@ -124,6 +127,8 @@ export async function reverseGeocode(
       }
     } catch {
       // Fall back silently to offline table
+    } finally {
+      clearTimeout(timer);
     }
   }
 
@@ -163,12 +168,15 @@ export async function searchPlaces(
   const allowNetwork = options?.allowNetwork ?? typeof window !== 'undefined';
 
   if (allowNetwork) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4000);
       const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query.trim())}&limit=${limit}&lang=${photonLang}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
+      const res = await fetch(url, {
+        signal: controller.signal,
+        referrerPolicy: 'no-referrer',
+        credentials: 'omit',
+      });
 
       if (res.ok) {
         const data = (await res.json()) as {
@@ -198,6 +206,8 @@ export async function searchPlaces(
       }
     } catch {
       // Fall back to offline table
+    } finally {
+      clearTimeout(timer);
     }
   }
 

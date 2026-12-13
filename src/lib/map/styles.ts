@@ -188,6 +188,25 @@ function recolorStyleForVintage(base: StyleSpecification): StyleSpecification {
   return style;
 }
 
+const STYLE_FETCH_TIMEOUT_MS = 8000;
+
+async function fetchStyleJson(url: string): Promise<StyleSpecification> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STYLE_FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      mode: 'cors',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as StyleSpecification;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Fetch and transform OpenFreeMap vector styles cleanly in memory for all 3 Triplapse themes.
  * Uses zero paid API keys and works with CORS-clean OpenStreetMap vector tiles.
@@ -196,17 +215,13 @@ export async function loadThemedMapStyle(themeId: MapThemeId): Promise<StyleSpec
   try {
     if (themeId === 'clean-light') {
       if (!cachedBrightStyle) {
-        const res = await fetch(OPENFREEMAP_BRIGHT_URL);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        cachedBrightStyle = (await res.json()) as StyleSpecification;
+        cachedBrightStyle = await fetchStyleJson(OPENFREEMAP_BRIGHT_URL);
       }
       return cloneStyle(cachedBrightStyle);
     }
 
     if (!cachedPositronStyle) {
-      const res = await fetch(OPENFREEMAP_POSITRON_URL);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      cachedPositronStyle = (await res.json()) as StyleSpecification;
+      cachedPositronStyle = await fetchStyleJson(OPENFREEMAP_POSITRON_URL);
     }
 
     return themeId === 'dark-modern'
