@@ -291,7 +291,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
             <div className="absolute bottom-[16%] right-0 top-[46%] w-[15%] border-l border-dashed border-amber-400/60 bg-amber-500/10" />
             <div className="absolute inset-x-0 bottom-0 h-[18%] border-t border-dashed border-amber-400/60 bg-amber-500/10">
               <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
-                Reels / TikTok UI Zone
+                Covered by Reels / TikTok UI
               </span>
             </div>
           </div>
@@ -306,7 +306,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
 
         {mapLoading && (
           <div className="pointer-events-none absolute bottom-3 right-3 z-20 rounded-full bg-black/70 px-2.5 py-1 font-mono text-[10px] text-white/90 backdrop-blur">
-            Loading vector tiles…
+            Loading map…
           </div>
         )}
       </div>

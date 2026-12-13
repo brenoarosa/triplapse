@@ -61,7 +61,7 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
     title: 'Summer in Italy 2025',
     tagline: 'Venice → Florence → Rome → Positano',
     dateLabel: 'Jun 14 – 21 · 4 stops · 9 photos',
-    badge: 'Warm Atlas · Rail & Coast',
+    badge: 'Rail & Coast',
     recommendedTheme: 'warm-vintage',
     defaultLayouts: ['editorial-grid', 'polaroid-stack', 'hero-strip', 'polaroid-stack'],
     defaultTransportModes: ['train', 'train', 'car'],
@@ -140,7 +140,7 @@ export async function createDemoTrip(
 
   for (let i = 0; i < spec.filenames.length; i++) {
     const filename = spec.filenames[i];
-    onStatus?.(`Processing ${spec.title} photo ${i + 1} / ${spec.filenames.length}…`);
+    onStatus?.(`Loading ${spec.title} photos (${i + 1}/${spec.filenames.length})…`);
     const res = await fetch(
       `/api/demo/trips/${spec.slug}/photos/${encodeURIComponent(filename)}`
     );
@@ -178,7 +178,7 @@ export async function createDemoTrip(
     preferredModes[idx] = mode;
   });
 
-  onStatus?.('Clustering stops & generating 3D map itinerary…');
+  onStatus?.('Building your 3D trip map…');
   const project = await assembleTripProject({
     tripId,
     title: spec.title,

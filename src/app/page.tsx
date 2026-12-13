@@ -56,14 +56,14 @@ export default function HomePage() {
               Triplapse
             </h1>
             <p className="text-xs text-ink-muted">
-              3D map itinerary &amp; photo collage short-video studio
+              Turn your trip photos into animated 3D map videos
             </p>
           </div>
         </div>
 
         <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3.5 py-1.5 text-xs font-medium text-success-text">
           <ShieldCheck className="h-3.5 w-3.5" />
-          100% Private · Processed &amp; rendered in your browser
+          100% Private · Your photos never leave your device
         </div>
       </header>
 
@@ -72,8 +72,8 @@ export default function HomePage() {
         <div className="mb-4">
           <h2 className="font-display text-lg font-semibold text-ink">Create a Trip Video</h2>
           <p className="text-sm text-ink-muted">
-            Drop geotagged photos or an album ZIP — or define stops manually and arrange photos &amp;
-            pins right in the Studio.
+            Drop your trip photos or a Google Photos ZIP — or add your stops yourself and customize
+            everything in the Studio.
           </p>
         </div>
         <ImportWizard onTripCreated={refreshTrips} />
@@ -87,7 +87,7 @@ export default function HomePage() {
               <Film className="h-4 w-4 text-accent-text" />
               Saved Trips ({trips.length})
             </h2>
-            <span className="text-xs text-ink-faint">Auto-saved locally in IndexedDB</span>
+            <span className="text-xs text-ink-faint">Saved automatically on this device</span>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

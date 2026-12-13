@@ -72,7 +72,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   async function handlePhotoOrZipFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     setErrorMsg(null);
-    setBusyMessage('Extracting photos & EXIF metadata…');
+    setBusyMessage('Reading your photos…');
 
     const files = Array.from(fileList);
     const added: StagedPhoto[] = [];
@@ -84,11 +84,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         const lower = file.name.toLowerCase();
 
         if (lower.endsWith('.zip')) {
-          setBusyMessage(`Unpacking ${file.name}…`);
+          setBusyMessage(`Opening ${file.name}…`);
           const zipPhotos = await extractPhotosFromZip(file);
           for (let j = 0; j < zipPhotos.length; j++) {
             const zp = zipPhotos[j];
-            setBusyMessage(`Optimizing ${zp.filename} (${j + 1}/${zipPhotos.length})…`);
+            setBusyMessage(`Preparing photo ${j + 1} of ${zipPhotos.length}…`);
             const rawBlob = new Blob([zp.bytes as unknown as BlobPart], { type: zp.mimeType });
             const processed = await processImageInBrowser(rawBlob);
             added.push({
@@ -111,7 +111,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             });
           }
         } else if (/\.(jpe?g|png|webp|heic|heif)$/i.test(lower)) {
-          setBusyMessage(`Reading EXIF & optimizing ${file.name} (${i + 1}/${files.length})…`);
+          setBusyMessage(`Preparing photo ${i + 1} of ${files.length}…`);
           const exif = await extractExifMetadata(file);
           const processed = await processImageInBrowser(file);
           added.push({
@@ -178,12 +178,18 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       }
 
       if (resolvedRows.length === 0) {
-        setErrorMsg('Could not geocode any places from the pasted itinerary.');
+        setErrorMsg(
+          'Couldn\u2019t find any matching places from that list. Try adding city names like "Tokyo" or "Rome".'
+        );
       } else {
         setQuickStops(resolvedRows);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to parse itinerary text.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Couldn\u2019t read that itinerary. Try one stop per line, like "Oct 10-12 Tokyo".'
+      );
     } finally {
       setParsingQuick(false);
     }
@@ -193,12 +199,12 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     setErrorMsg(null);
 
     if (stagedPhotos.length === 0 && quickStops.length === 0) {
-      setErrorMsg('Add photos or at least one stop before generating.');
+      setErrorMsg('Add some photos or at least one stop to get started.');
       return;
     }
 
     const tripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setBusyMessage('Building stops, clustering photos & curved routes…');
+    setBusyMessage('Mapping your stops and routes…');
 
     try {
       // 1. Save staged blobs into IndexedDB under the new tripId
@@ -245,7 +251,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
       if (project.stops.length === 0) {
         setErrorMsg(
-          'None of the uploaded photos contain GPS coordinates. Add at least one stop in Step 2 (Manual Stops) — then you can assign photos and fine-tune pins in the Studio.'
+          'None of these photos include location info. Add at least one stop in Step 2, then you can attach your photos to stops in the Studio.'
         );
         return;
       }
@@ -254,7 +260,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       onTripCreated?.();
       router.push(`/studio/${project.id}`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to assemble trip.');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Something went wrong while creating your trip. Please try again.'
+      );
     } finally {
       setBusyMessage(null);
     }
@@ -263,13 +273,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   async function handleTryDemoTrip(slug: DemoTripSlug) {
     setErrorMsg(null);
     const chosen = DEMO_TRIPS.find((t) => t.slug === slug);
-    setBusyMessage(`Loading ${chosen?.title ?? 'demo trip'}…`);
+    setBusyMessage(`Loading ${chosen?.title ?? 'sample trip'}…`);
     try {
       const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg));
       onTripCreated?.();
       router.push(`/studio/${demo.id}`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to load demo trip.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample trip.');
       setBusyMessage(null);
     }
   }
@@ -278,13 +288,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     const file = fileList?.[0];
     if (!file) return;
     setErrorMsg(null);
-    setBusyMessage(`Restoring ${file.name}…`);
+    setBusyMessage(`Opening ${file.name}…`);
     try {
       const restored = await importTripBackupZip(file);
       onTripCreated?.();
       router.push(`/studio/${restored.id}`);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to import project backup.');
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to open saved trip.');
       setBusyMessage(null);
     }
   }
@@ -302,11 +312,10 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             </div>
             <div>
               <div className="font-display text-sm font-semibold text-ink">
-                Instant Example Trips (4 Ready-to-Play Demos)
+                Try a Sample Trip
               </div>
               <p className="text-xs text-ink-muted">
-                Click any mock trip to run our real EXIF photo-clustering pipeline and jump straight
-                into the 3D Studio.
+                Pick any sample trip to preview how Triplapse maps your route and photos in 3D.
               </p>
             </div>
           </div>
@@ -318,7 +327,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
           >
             <FileArchive className="h-3.5 w-3.5" />
-            Import Backup (.zip)
+            Open Saved Trip (.zip)
           </button>
           <input
             ref={backupInputRef}
@@ -351,7 +360,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 </span>
                 <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg opacity-95 shadow transition group-hover:bg-accent-hover">
                   <Compass className="h-3 w-3" />
-                  Launch
+                  Preview
                 </span>
               </div>
               <div className="p-2.5">
@@ -374,11 +383,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             <div className="mb-3 flex items-center justify-between">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
                 <ImagePlus className="h-4 w-4 text-accent-text" />
-                1. Trip Photos or Album ZIP
+                1. Add Your Photos
               </span>
               {stagedPhotos.length > 0 && (
                 <span className="rounded-full bg-success-soft px-2.5 py-0.5 font-mono text-[11px] font-medium text-success-text">
-                  {stagedPhotos.length} loaded ({gpsPhotoCount} GPS)
+                  {stagedPhotos.length} photos ({gpsPhotoCount} with location)
                 </span>
               )}
             </div>
@@ -394,11 +403,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             >
               <Upload className="mb-2 h-7 w-7 text-ink-muted transition group-hover:text-accent-text" />
               <p className="text-sm font-medium text-ink">
-                Drop photos, Album ZIP, or Takeout ZIP
+                Drop photos or a Google Photos ZIP here
               </p>
               <p className="mt-1 text-xs text-ink-faint">
-                Reads EXIF GPS &amp; timestamps or Takeout JSON sidecars locally. Photos without GPS
-                can be assigned to any stop in the Studio.
+                We automatically read photo dates and locations (including Google Takeout ZIPs).
+                Photos without a location can be placed on any stop later.
               </p>
               <input
                 ref={photoInputRef}
@@ -440,7 +449,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
                 <Calendar className="h-4 w-4 text-warn-text" />
-                2. Manual Stops &amp; Itinerary{' '}
+                2. Add Stops Yourself{' '}
                 <span className="font-sans text-xs font-normal text-ink-faint">(optional)</span>
               </span>
               {quickStops.length > 0 && (
@@ -523,7 +532,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
             <div className="space-y-1.5 pt-1">
               <label className="text-[11px] text-ink-faint">
-                Or paste a quick itinerary (useful when photos have no GPS):
+                Or paste your itinerary (helpful if your photos don&apos;t have locations):
               </label>
               <div className="flex gap-2">
                 <textarea
@@ -540,15 +549,15 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-warn-border bg-warn-soft px-3 text-xs font-semibold text-warn-text transition hover:brightness-110 disabled:opacity-40"
                 >
                   {parsingQuick ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Parse
+                  Add Stops
                 </button>
               </div>
             </div>
           </div>
 
           <p className="text-[11px] text-ink-faint">
-            Leave empty to auto-cluster stops from photo EXIF GPS. You can also add photo-free
-            stops or move map pins anytime inside the Studio.
+            Leave blank if your photos already have locations — we&apos;ll map your stops
+            automatically. You can add stops or move pins anytime in the Studio.
           </p>
         </div>
       </div>
@@ -577,7 +586,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           ) : (
             <>
               <Sparkles className="h-4 w-4" />
-              Generate Trip Video
+              Create Trip Video
             </>
           )}
         </button>

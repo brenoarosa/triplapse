@@ -91,9 +91,9 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
       <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
         <div>
           <h2 className="font-display text-sm font-semibold text-ink">
-            Itinerary Stops ({project.stops.length})
+            Your Stops ({project.stops.length})
           </h2>
-          <p className="text-[11px] text-ink-faint">Click any stop to preview or add waypoints</p>
+          <p className="text-[11px] text-ink-faint">Click any stop to edit or preview</p>
         </div>
         <button
           type="button"
@@ -113,7 +113,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
         <div className="space-y-2.5 border-b border-border-subtle bg-surface p-3">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-              Insert photo-free stop at:
+              Add stop at:
             </span>
           </div>
           <div
@@ -207,7 +207,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         : ''}{' '}
                       ·{' '}
                       {photoCount === 0 ? (
-                        <span className="text-info-text">Waypoint (no photos)</span>
+                        <span className="text-info-text">Stop only · no photos</span>
                       ) : (
                         `${stop.featuredPhotoIds.length}/${photoCount} photos`
                       )}
@@ -333,8 +333,8 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       </div>
                       {stop.allPhotoIds.length === 0 ? (
                         <p className="rounded-lg border border-dashed border-border-strong px-2 py-2.5 text-center text-[11px] text-ink-muted">
-                          Photo-free waypoint (e.g. Home departure, return, or layover) — shows a
-                          brief centered map beat before flying to the next stop.
+                          No photos at this stop (great for a home city or layover) — the map will
+                          pause briefly here before moving on.
                         </p>
                       ) : (
                         <div className="grid grid-cols-4 gap-1.5">
@@ -405,7 +405,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           }`}
                         >
                           <Crosshair className="h-3 w-3" />
-                          {isPinPickingMode ? 'Picking…' : 'Move Pin'}
+                          {isPinPickingMode ? 'Click map…' : 'Move Pin'}
                         </button>
                       </div>
 
@@ -464,10 +464,10 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
           <div className="mt-4 rounded-xl border border-warn-border bg-warn-soft p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-warn-text">
               <MapPin className="h-3.5 w-3.5" />
-              Unplaced Photos ({project.unplacedPhotoIds.length})
+              Photos Without a Stop ({project.unplacedPhotoIds.length})
             </div>
             <p className="mb-2 text-[11px] text-warn-text opacity-80">
-              Click a photo to assign it to the currently selected stop:
+              Click a photo to add it to the selected stop:
             </p>
             <div className="grid grid-cols-4 gap-1.5">
               {project.unplacedPhotoIds.map((pid) => (

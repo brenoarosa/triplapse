@@ -54,6 +54,6 @@ export async function probeWebCodecsH264(
   return {
     supported: false,
     reason:
-      'No supported H.264 encoder profile was found for this resolution. Try switching to 720p Fast Export or updating your browser.',
+      'No supported H.264 encoder profile was found for this resolution. Try switching to 720p or updating your browser.',
   };
 }

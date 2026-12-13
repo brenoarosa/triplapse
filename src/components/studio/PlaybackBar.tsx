@@ -118,7 +118,7 @@ export function PlaybackBar() {
           <button
             type="button"
             onClick={toggleSafeZones}
-            title="Toggle Reels / TikTok UI safe-zone overlay"
+            title="Show where Reels & TikTok buttons cover your video"
             className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
               showSafeZones
                 ? 'border-warn-border bg-warn-soft text-warn-text'
@@ -126,7 +126,7 @@ export function PlaybackBar() {
             }`}
           >
             <Eye className="h-3.5 w-3.5" />
-            Safe Zones
+            Reels Guide
           </button>
         )}
       </div>

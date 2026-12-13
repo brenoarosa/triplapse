@@ -27,12 +27,12 @@ export async function importTripBackupZip(file: File | Blob): Promise<TripProjec
   const zip = await JSZip.loadAsync(file);
   const projectFile = zip.file('project.json');
   if (!projectFile) {
-    throw new Error('Invalid backup archive: missing project.json');
+    throw new Error("This file doesn't look like a saved Triplapse trip.");
   }
 
   const parsed = JSON.parse(await projectFile.async('text')) as TripProject;
   if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.stops)) {
-    throw new Error('Unsupported or corrupted Triplapse backup schema');
+    throw new Error("This saved trip file couldn't be opened or is from an unsupported version.");
   }
 
   const newTripId = `trip-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

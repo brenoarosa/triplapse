@@ -98,8 +98,8 @@ export default function StudioPage() {
         <Compass className="h-10 w-10 text-ink-faint" />
         <h1 className="font-display text-xl font-bold text-ink">Trip not found</h1>
         <p className="max-w-sm text-sm text-ink-muted">
-          This trip isn&apos;t saved in this browser&apos;s local storage. Create a new trip or load
-          our demo from the home screen.
+          We couldn&apos;t find this trip on this device. Start a new trip or try a sample from the
+          home screen.
         </p>
         <Link
           href="/"
@@ -136,7 +136,7 @@ export default function StudioPage() {
                   'Saving…'
                 ) : (
                   <>
-                    <Check className="h-3 w-3" /> Saved locally
+                    <Check className="h-3 w-3" /> Saved
                   </>
                 )}
               </span>
@@ -153,7 +153,7 @@ export default function StudioPage() {
           className="theme-cta-shadow inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-4 py-2 font-display text-xs font-semibold text-accent-fg transition hover:brightness-110"
         >
           <Film className="h-4 w-4" />
-          Export MP4
+          Export Video
         </button>
       </header>
 

@@ -56,7 +56,7 @@ export function StylePanel() {
         {/* Aspect Ratio */}
         <div>
           <label className="mb-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            Video Aspect Ratio
+            Video Format
           </label>
           <div className="grid grid-cols-3 gap-1.5">
             {ASPECT_OPTIONS.map(({ id, label, sub, Icon }) => {
@@ -85,7 +85,7 @@ export function StylePanel() {
         <div>
           <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             <Palette className="h-3.5 w-3.5" />
-            Map Theme (OpenFreeMap)
+            Map Style
           </label>
           <div className="space-y-1.5">
             {(Object.keys(MAP_THEMES) as MapThemeId[]).map((id) => {
@@ -125,7 +125,7 @@ export function StylePanel() {
         <div>
           <label className="mb-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
             <Clock className="h-3.5 w-3.5" />
-            Target Video Length
+            Video Length
           </label>
           <div className="grid grid-cols-4 gap-1">
             {DURATION_OPTIONS.map((opt) => {
@@ -151,7 +151,7 @@ export function StylePanel() {
         {/* Title & Subtitle */}
         <div className="space-y-2.5">
           <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            Intro &amp; Outro Card Text
+            Opening &amp; Ending Text
           </label>
           <input
             type="text"
@@ -173,9 +173,9 @@ export function StylePanel() {
         <div className="space-y-2 rounded-xl border border-border-subtle bg-surface p-3">
           {(
             [
-              ['showIntro', 'Show Intro Title Card'],
-              ['showTimelineHud', 'Show Top Date & Timeline Bar'],
-              ['showOutroStats', 'Show Outro Trip Stats Card'],
+              ['showIntro', 'Opening title card'],
+              ['showTimelineHud', 'Top date & progress bar'],
+              ['showOutroStats', 'Ending trip stats card'],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="flex cursor-pointer items-center justify-between py-0.5">
@@ -220,7 +220,7 @@ export function StylePanel() {
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface-elevated py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
         >
           <Download className="h-3.5 w-3.5" />
-          {backingUp ? 'Packaging Backup…' : 'Save Portable Project (.zip)'}
+          {backingUp ? 'Creating Backup…' : 'Download Trip Backup (.zip)'}
         </button>
       </div>
     </aside>
