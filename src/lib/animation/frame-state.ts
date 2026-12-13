@@ -1,6 +1,11 @@
 import { getVisualLegPath } from '@/lib/geo/curve';
 import { computeBounds, computeBoundsDiagonalKm, samplePolyline } from '@/lib/geo/math';
 import { DEFAULT_LOCALE, getIntlLocale, type Locale } from '@/lib/i18n';
+import {
+  countUniqueStops,
+  getStopDateRangeIso,
+  parseIsoDateToUtcMs,
+} from '@/lib/utils/trip-format';
 import type { FrameState, RenderSchedule, RevealedLegState } from '@/types/render';
 import type { AspectRatio, GeoPoint, TripProject, TripStop } from '@/types/trip';
 import { clamp01, easeInOutCubic, easeOutCubic, lerp } from './easing';
@@ -60,28 +65,68 @@ function computeOverviewCamera(
   };
 }
 
-function formatStopDateRange(startMs: number, endMs: number, locale: Locale): string {
+function getCanonicalStopUtcBounds(
+  stop: Pick<TripStop, 'startMs' | 'endMs' | 'startDateIso' | 'endDateIso'>
+): { startMs: number; endMs: number } {
+  const { startDateIso, endDateIso } = getStopDateRangeIso(stop);
+  const startMs = parseIsoDateToUtcMs(startDateIso, 9);
+  const endMs = parseIsoDateToUtcMs(endDateIso, 18);
+  const fallbackNow = Date.now();
+  return {
+    startMs: Number.isFinite(startMs)
+      ? startMs
+      : Number.isFinite(stop.startMs)
+        ? stop.startMs
+        : fallbackNow,
+    endMs: Number.isFinite(endMs)
+      ? endMs
+      : Number.isFinite(stop.endMs)
+        ? stop.endMs
+        : fallbackNow,
+  };
+}
+
+function formatStopDateRange(
+  stop: Pick<TripStop, 'startMs' | 'endMs' | 'startDateIso' | 'endDateIso'>,
+  locale: Locale
+): string {
+  const { startDateIso, endDateIso } = getStopDateRangeIso(stop);
+  const startMs = parseIsoDateToUtcMs(startDateIso, 12);
+  const endMs = parseIsoDateToUtcMs(endDateIso, 12);
   const fmt = new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
-  const s = fmt.format(new Date(startMs));
-  const e = fmt.format(new Date(endMs));
+  const s = fmt.format(new Date(Number.isFinite(startMs) ? startMs : stop.startMs));
+  const e = fmt.format(new Date(Number.isFinite(endMs) ? endMs : stop.endMs));
   return s === e ? s : `${s} – ${e}`;
 }
 
 function computeTripStats(project: TripProject) {
-  const totalKm = Math.round(project.legs.reduce((sum, l) => sum + l.distanceKm, 0));
+  const totalKm = Math.round(
+    project.legs.reduce(
+      (sum, l) => sum + (Number.isFinite(l.distanceKm) ? Math.max(0, l.distanceKm) : 0),
+      0
+    )
+  );
   // Count unique stops cleanly if user added the same Home city at both start and end
-  const uniqueNames = new Set(project.stops.map((s) => `${s.name.trim().toLowerCase()}@${s.center.lat.toFixed(1)},${s.center.lng.toFixed(1)}`));
-  const stops = uniqueNames.size || project.stops.length;
+  const stops = countUniqueStops(project.stops);
   const photos = project.photos.length;
   let days = 1;
   if (project.stops.length > 0) {
-    const minStart = Math.min(...project.stops.map((s) => s.startMs));
-    const maxEnd = Math.max(...project.stops.map((s) => s.endMs));
-    days = Math.max(1, Math.round((maxEnd - minStart) / 86_400_000) + 1);
+    const ranges = project.stops.map((s) => getStopDateRangeIso(s));
+    let minStartIso = ranges[0].startDateIso;
+    let maxEndIso = ranges[0].endDateIso;
+    for (let i = 1; i < ranges.length; i++) {
+      if (ranges[i].startDateIso < minStartIso) minStartIso = ranges[i].startDateIso;
+      if (ranges[i].endDateIso > maxEndIso) maxEndIso = ranges[i].endDateIso;
+    }
+    const minStart = parseIsoDateToUtcMs(minStartIso, 12);
+    const maxEnd = parseIsoDateToUtcMs(maxEndIso, 12);
+    if (Number.isFinite(minStart) && Number.isFinite(maxEnd)) {
+      days = Math.max(1, Math.round((maxEnd - minStart) / 86_400_000) + 1);
+    }
   }
   return { totalKm, days, stops, photos };
 }
@@ -96,16 +141,22 @@ export function computeFrameState(
   rawTimeMs: number,
   locale: Locale = DEFAULT_LOCALE
 ): FrameState {
-  const totalDurationMs = schedule.totalDurationMs;
-  const timeMs = Math.max(0, Math.min(totalDurationMs, rawTimeMs));
+  const totalDurationMs = Number.isFinite(schedule.totalDurationMs)
+    ? Math.max(0, schedule.totalDurationMs)
+    : 0;
+  const safeRawTime = Number.isFinite(rawTimeMs) ? rawTimeMs : 0;
+  const timeMs = Math.max(0, Math.min(totalDurationMs, safeRawTime));
   const overallProgress = totalDurationMs > 0 ? timeMs / totalDurationMs : 0;
 
   if (project.stops.length === 0) {
+    const fallbackCreatedAtMs = Number.isFinite(project.createdAtMs)
+      ? project.createdAtMs
+      : Date.now();
     return {
       timeMs,
       totalDurationMs,
       overallProgress,
-      currentDateMs: project.createdAtMs,
+      currentDateMs: fallbackCreatedAtMs,
       camera: { center: [139.69, 35.68], zoom: 4, pitch: 35, bearing: 0 },
       revealedLegs: [],
       introOpacity: 1,
@@ -143,7 +194,7 @@ export function computeFrameState(
       timeMs,
       totalDurationMs,
       overallProgress,
-      currentDateMs: firstStop.startMs,
+      currentDateMs: getCanonicalStopUtcBounds(firstStop).startMs,
       camera: {
         center: [
           lerp(overview.center[0], targetCenter[0], eased),
@@ -186,12 +237,13 @@ export function computeFrameState(
       legId: l.id,
       progress: idx < stopIdx ? 1 : 0,
     }));
+    const stopBounds = getCanonicalStopUtcBounds(stop);
 
     return {
       timeMs,
       totalDurationMs,
       overallProgress,
-      currentDateMs: Math.round(lerp(stop.startMs, stop.endMs, localT)),
+      currentDateMs: Math.round(lerp(stopBounds.startMs, stopBounds.endMs, localT)),
       camera: {
         center: framedCenter,
         zoom: stopZoom + lerp(-0.15, 0.25, localT),
@@ -205,7 +257,7 @@ export function computeFrameState(
               stopId: stop.id,
               stopName: stop.name,
               region: stop.region,
-              dateLabel: formatStopDateRange(stop.startMs, stop.endMs, locale),
+              dateLabel: formatStopDateRange(stop, locale),
               layout: stop.collageLayout,
               photoIds: stop.featuredPhotoIds,
               phase,
@@ -233,7 +285,8 @@ export function computeFrameState(
     const toZoom = computeStopZoom(toStop, overallDiagKm);
 
     // Dynamic zoom-out arc at midpoint p=0.5 scaled by leg distance (sweeps out smoothly on long flights)
-    const pullBackLevels = Math.max(0.8, Math.min(5.8, Math.log10(Math.max(10, leg.distanceKm)) * 1.35));
+    const safeDistKm = Number.isFinite(leg.distanceKm) ? Math.max(10, leg.distanceKm) : 10;
+    const pullBackLevels = Math.max(0.8, Math.min(5.8, Math.log10(safeDistKm) * 1.35));
     const arcLift = Math.sin(eased * Math.PI);
     const zoom = Math.max(2.0, lerp(fromZoom, toZoom, eased) - arcLift * pullBackLevels);
 
@@ -255,12 +308,14 @@ export function computeFrameState(
       legId: l.id,
       progress: idx < legIdx ? 1 : idx === legIdx ? eased : 0,
     }));
+    const fromBounds = getCanonicalStopUtcBounds(fromStop);
+    const toBounds = getCanonicalStopUtcBounds(toStop);
 
     return {
       timeMs,
       totalDurationMs,
       overallProgress,
-      currentDateMs: Math.round(lerp(fromStop.endMs, toStop.startMs, eased)),
+      currentDateMs: Math.round(lerp(fromBounds.endMs, toBounds.startMs, eased)),
       camera: {
         center,
         zoom,
@@ -276,6 +331,9 @@ export function computeFrameState(
       introOpacity: 0,
       activeStopIndex: legIdx,
       segmentType: 'leg',
+      fromStopName: fromStop?.name,
+      toStopName: toStop?.name,
+      activeLegLabel: fromStop && toStop ? `${fromStop.name} → ${toStop.name}` : undefined,
     };
   }
 
@@ -291,7 +349,7 @@ export function computeFrameState(
     timeMs,
     totalDurationMs,
     overallProgress,
-    currentDateMs: lastStop.endMs,
+    currentDateMs: getCanonicalStopUtcBounds(lastStop).endMs,
     camera: {
       center: [
         lerp(lastCenter[0], overview.center[0], eased),

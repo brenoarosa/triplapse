@@ -205,8 +205,8 @@ export function drawActiveCollage(
   if (photos.length === 0) return;
 
   const ratio = width / Math.max(1, height);
-  const isVertical = ratio < 0.85;
-  const isSquare = ratio >= 0.85 && ratio <= 1.25;
+  const isVertical = ratio <= 0.85;
+  const isSquare = ratio > 0.85 && ratio <= 1.25;
   const s = computeOverlayScale(width, height);
 
   // Global entrance/exit opacity & vertical motion
@@ -232,7 +232,13 @@ export function drawActiveCollage(
       ? height * 0.42
       : height * 0.46;
   const boxX = (width - boxW) / 2;
-  const boxY = isVertical ? height * 0.175 : isSquare ? height * 0.17 : height * 0.18;
+  // Keep vertical collages clear of Top HUD (hudY = 0.11 * height, hudH = 96 * s) even during enter spring overshoot
+  const hudBottom = height * 0.11 + 96 * s;
+  const boxY = isVertical
+    ? Math.max(height * 0.19, hudBottom + height * 0.025)
+    : isSquare
+      ? height * 0.17
+      : height * 0.18;
   const cx = boxX + boxW / 2;
   const cy = boxY + boxH / 2;
 
@@ -333,7 +339,8 @@ export function drawActiveCollage(
     ctx.translate(-cx, -cy);
 
     const stripPadX = 24 * s;
-    const stripPadY = 48 * s;
+    const stripPadTop = 36 * s;
+    const stripPadBottom = 64 * s;
     const gap = 14 * s;
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
@@ -352,14 +359,14 @@ export function drawActiveCollage(
     for (let hx = boxX + 20 * s; hx < boxX + boxW - 24 * s; hx += holeStep) {
       drawRoundedRectPath(ctx, hx, boxY + 14 * s, holeW, holeH, 3 * s);
       ctx.fill();
-      drawRoundedRectPath(ctx, hx, boxY + boxH - 25 * s, holeW, holeH, 3 * s);
+      drawRoundedRectPath(ctx, hx, boxY + boxH - 23 * s, holeW, holeH, 3 * s);
       ctx.fill();
     }
 
     const innerX = boxX + stripPadX;
-    const innerY = boxY + stripPadY;
+    const innerY = boxY + stripPadTop;
     const innerW = boxW - stripPadX * 2;
-    const innerH = boxH - stripPadY * 2;
+    const innerH = boxH - stripPadTop - stripPadBottom;
     const slots = getEditorialSlots(photos.length, innerX, innerY, innerW, innerH, gap);
 
     slots.forEach((slot, idx) => {
@@ -381,13 +388,14 @@ export function drawActiveCollage(
 
     // Bottom caption pill
     ctx.fillStyle = '#f8fafc';
-    ctx.font = `700 ${Math.round(18 * s)}px "JetBrains Mono", monospace`;
+    ctx.font = `700 ${Math.round(16 * s)}px "JetBrains Mono", monospace`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(
       `${collage.stopName.toUpperCase()} // ${collage.dateLabel.toUpperCase()}`,
       boxX + boxW - stripPadX,
-      boxY + boxH - 36 * s
+      boxY + boxH - 43.5 * s,
+      innerW
     );
 
     ctx.restore();

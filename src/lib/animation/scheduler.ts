@@ -59,7 +59,8 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
     if (i < legs.length) {
       const leg = legs[i];
       // Scale leg travel duration smoothly by log10(distance) so long flights breathe nicely
-      const distFactor = Math.max(0, Math.min(1, Math.log10(Math.max(10, leg.distanceKm)) / 3.8));
+      const safeDistKm = Number.isFinite(leg.distanceKm) ? Math.max(10, leg.distanceKm) : 10;
+      const distFactor = Math.max(0, Math.min(1, Math.log10(safeDistKm) / 3.8));
       const baseLegMs = Math.round(1600 + distFactor * 1200);
       drafts.push({
         type: 'leg',
@@ -86,19 +87,75 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
 
   // Apply proportional scaling with floor clamping
   const durations = drafts.map((d) => Math.max(d.minMs, Math.round(d.baseMs * scale)));
-  const scaledTotal = durations.reduce((a, b) => a + b, 0);
+  const minTotal = drafts.reduce((a, b) => a + b.minMs, 0);
+  const initialTotal = durations.reduce((a, b) => a + b, 0);
 
-  // If fixed preset is requested and we have slack above minimums, normalize cleanly to exact target
-  if (durationPreset !== 'auto' && Math.abs(scaledTotal - targetTotalMs) > 50 && scaledTotal > 0) {
-    const minTotal = drafts.reduce((a, b) => a + b.minMs, 0);
-    if (targetTotalMs >= minTotal) {
-      const remainingTarget = targetTotalMs - minTotal;
-      const baseAboveMin = drafts.reduce((a, d) => a + Math.max(0, d.baseMs - d.minMs), 0);
-      if (baseAboveMin > 0) {
-        for (let i = 0; i < drafts.length; i++) {
-          const weight = Math.max(0, drafts[i].baseMs - drafts[i].minMs) / baseAboveMin;
-          durations[i] = Math.round(drafts[i].minMs + remainingTarget * weight);
+  // Normalize fixed presets to targetTotalMs exactly,
+  // enforce auto 10_000ms lower bound (exact 10_000ms when 10_000 >= minTotal),
+  // and cap auto presets at 75_000ms proportionally
+  const shouldNormalizeAutoFloor =
+    durationPreset === 'auto' &&
+    naturalTotalMs < 10_000 &&
+    10_000 >= minTotal &&
+    initialTotal !== 10_000;
+  const shouldNormalizeAutoCap =
+    durationPreset === 'auto' && targetTotalMs <= 75_000 && initialTotal > 75_000;
+  const shouldNormalizeExact =
+    durationPreset !== 'auto' || shouldNormalizeAutoFloor || shouldNormalizeAutoCap;
+
+  if (shouldNormalizeExact && drafts.length > 0) {
+    const normalizeTargetMs =
+      durationPreset === 'auto' ? (shouldNormalizeAutoFloor ? 10_000 : 75_000) : targetTotalMs;
+    const floorClamped = drafts.some((d) => Math.round(d.baseMs * scale) < d.minMs);
+
+    if (normalizeTargetMs >= minTotal) {
+      if (floorClamped || shouldNormalizeAutoCap) {
+        const remainingTarget = normalizeTargetMs - minTotal;
+        const baseAboveMin = drafts.reduce((a, d) => a + Math.max(0, d.baseMs - d.minMs), 0);
+        if (baseAboveMin > 0) {
+          for (let i = 0; i < drafts.length; i++) {
+            const weight = Math.max(0, drafts[i].baseMs - drafts[i].minMs) / baseAboveMin;
+            durations[i] = Math.round(drafts[i].minMs + remainingTarget * weight);
+          }
+        } else if (minTotal > 0) {
+          for (let i = 0; i < drafts.length; i++) {
+            durations[i] = Math.round(drafts[i].minMs + remainingTarget * (drafts[i].minMs / minTotal));
+          }
         }
+      }
+    } else if (minTotal > 0) {
+      const shrinkScale = normalizeTargetMs / minTotal;
+      for (let i = 0; i < drafts.length; i++) {
+        durations[i] = Math.max(1, Math.round(drafts[i].minMs * shrinkScale));
+      }
+    }
+
+    // Absorb any remaining integer rounding delta so cursor === normalizeTargetMs exactly
+    let remainder = normalizeTargetMs - durations.reduce((a, b) => a + b, 0);
+    if (remainder > 0) {
+      let targetIdx = 0;
+      for (let i = 1; i < durations.length; i++) {
+        if (durations[i] >= durations[targetIdx]) {
+          targetIdx = i;
+        }
+      }
+      durations[targetIdx] += remainder;
+    } else {
+      while (remainder < 0) {
+        let bestIdx = -1;
+        let bestSlack = 0;
+        for (let i = 0; i < durations.length; i++) {
+          const floor = normalizeTargetMs >= minTotal ? drafts[i].minMs : 1;
+          const slack = durations[i] - floor;
+          if (slack > bestSlack) {
+            bestSlack = slack;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx < 0 || bestSlack <= 0) break;
+        const step = Math.min(bestSlack, -remainder);
+        durations[bestIdx] -= step;
+        remainder += step;
       }
     }
   }

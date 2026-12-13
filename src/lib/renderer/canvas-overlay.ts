@@ -9,6 +9,7 @@ import {
   type Locale,
 } from '@/lib/i18n';
 import { getMapThemePalette, type MapThemePalette } from '@/lib/map/styles';
+import { countUniqueStops } from '@/lib/utils/trip-format';
 import type { FrameState } from '@/types/render';
 import type { GeoPoint, TransportMode, TripProject } from '@/types/trip';
 import {
@@ -37,13 +38,14 @@ function isProjectedGeometry(
 }
 
 function formatHudDate(ms: number, locale: Locale): string {
+  const safeMs = Number.isFinite(ms) ? ms : Date.now();
   return new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     timeZone: 'UTC',
   })
-    .format(new Date(ms))
+    .format(new Date(safeMs))
     .toUpperCase();
 }
 
@@ -342,7 +344,7 @@ function drawTransportGlyph(
     ctx.moveTo(r * 0.45, r * 0.58);
     ctx.lineTo(r * 0.72, r * 0.95);
     ctx.stroke();
-  } else if (mode === 'car' || mode === 'bus') {
+  } else if (mode === 'car') {
     drawRoundedRectPath(ctx, -r * 0.85, -r * 0.25, r * 1.7, r * 0.72, r * 0.22);
     ctx.stroke();
     ctx.beginPath();
@@ -354,6 +356,21 @@ function drawTransportGlyph(
     ctx.beginPath();
     ctx.arc(-r * 0.45, r * 0.58, r * 0.18, 0, Math.PI * 2);
     ctx.arc(r * 0.45, r * 0.58, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (mode === 'bus') {
+    drawRoundedRectPath(ctx, -r * 0.9, -r * 0.62, r * 1.8, r * 1.04, r * 0.22);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.84, -r * 0.02);
+    ctx.lineTo(r * 0.84, -r * 0.02);
+    ctx.moveTo(-r * 0.25, -r * 0.56);
+    ctx.lineTo(-r * 0.25, -r * 0.02);
+    ctx.moveTo(r * 0.3, -r * 0.56);
+    ctx.lineTo(r * 0.3, -r * 0.02);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-r * 0.52, r * 0.58, r * 0.19, 0, Math.PI * 2);
+    ctx.arc(r * 0.52, r * 0.58, r * 0.19, 0, Math.PI * 2);
     ctx.fill();
   } else if (mode === 'ferry') {
     ctx.beginPath();
@@ -394,8 +411,8 @@ function drawTimelineHud(
 ): void {
   const s = computeOverlayScale(width, height);
   const ratio = width / Math.max(1, height);
-  const isVertical = ratio < 0.85;
-  const isSquare = ratio >= 0.85 && ratio <= 1.25;
+  const isVertical = ratio <= 0.85;
+  const isSquare = ratio > 0.85 && ratio <= 1.25;
 
   const hudW = isVertical
     ? width * 0.84
@@ -404,7 +421,7 @@ function drawTimelineHud(
       : Math.min(width * 0.42, 760 * s);
   const hudH = 96 * s;
   const hudX = (width - hudW) / 2;
-  const hudY = isVertical ? height * 0.055 : 24 * s;
+  const hudY = isVertical ? height * 0.11 : 24 * s;
 
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
@@ -421,22 +438,47 @@ function drawTimelineHud(
 
   const activeStop = project.stops[Math.max(0, frame.activeStopIndex)];
   const padX = 28 * s;
+  const dateText = formatHudDate(frame.currentDateMs, locale);
+  const dateFont = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+  ctx.font = dateFont;
+  const dateW = ctx.measureText(dateText).width;
+  const titleMaxW = Math.max(hudW * 0.48, hudW - padX * 2 - dateW - 18 * s);
+
+  let legLabel: string | undefined;
+  if (frame.segmentType === 'leg') {
+    if (frame.activeLegLabel) {
+      legLabel = frame.activeLegLabel;
+    } else {
+      const leg = project.legs[frame.activeStopIndex];
+      const fromStop =
+        (leg ? project.stops.find((st) => st.id === leg.fromStopId) : undefined) ??
+        project.stops[frame.activeStopIndex];
+      const toStop =
+        (leg ? project.stops.find((st) => st.id === leg.toStopId) : undefined) ??
+        project.stops[frame.activeStopIndex + 1];
+      if (fromStop && toStop) {
+        legLabel = `${fromStop.name} → ${toStop.name}`;
+      }
+    }
+  }
 
   ctx.fillStyle = palette.hudText;
   ctx.font = `700 ${Math.round(26 * s)}px "Space Grotesk", system-ui, sans-serif`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  const stopTitle = activeStop
-    ? activeStop.region
-      ? `${activeStop.name}, ${activeStop.region}`
-      : activeStop.name
-    : project.title;
-  ctx.fillText(stopTitle, hudX + padX, hudY + 34 * s, hudW * 0.56);
+  const stopTitle = legLabel
+    ? legLabel
+    : activeStop
+      ? activeStop.region
+        ? `${activeStop.name}, ${activeStop.region}`
+        : activeStop.name
+      : project.title;
+  ctx.fillText(stopTitle, hudX + padX, hudY + 34 * s, titleMaxW);
 
   ctx.fillStyle = palette.accent;
-  ctx.font = `700 ${Math.round(20 * s)}px "JetBrains Mono", monospace`;
+  ctx.font = dateFont;
   ctx.textAlign = 'right';
-  ctx.fillText(formatHudDate(frame.currentDateMs, locale), hudX + hudW - padX, hudY + 34 * s);
+  ctx.fillText(dateText, hudX + hudW - padX, hudY + 34 * s);
 
   const barX = hudX + padX;
   const barY = hudY + 68 * s;
@@ -498,7 +540,7 @@ function drawIntroCard(
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  const pillText = t.videoOverlay.introPill(project.stops.length, project.photos.length);
+  const pillText = t.videoOverlay.introPill(countUniqueStops(project.stops), project.photos.length);
   ctx.font = `700 ${Math.round(22 * s)}px "JetBrains Mono", monospace`;
   const pillW = ctx.measureText(pillText).width + 48 * s;
   const pillH = 48 * s;
@@ -541,16 +583,17 @@ function drawOutroStatsCard(
 
   const s = computeOverlayScale(width, height);
   const ratio = width / Math.max(1, height);
-  const isVertical = ratio < 0.85;
-  const isSquare = ratio >= 0.85 && ratio <= 1.25;
+  const isVertical = ratio <= 0.85;
+  const isSquare = ratio > 0.85 && ratio <= 1.25;
   const cardW = isVertical
-    ? width * 0.84
+    ? width * 0.78
     : isSquare
       ? width * 0.68
       : Math.min(width * 0.42, 740 * s);
   const cardH = 250 * s;
-  const cardX = (width - cardW) / 2;
-  const cardY = isVertical ? height * 0.62 : height - cardH - 72 * s;
+  const cardX = isVertical ? width * 0.05 : (width - cardW) / 2;
+  const cardY = isVertical ? Math.min(height * 0.62, height * 0.8 - cardH) : height - cardH - 72 * s;
+  const cardCx = cardX + cardW / 2;
 
   ctx.save();
   ctx.globalAlpha = outro.opacity;
@@ -570,12 +613,12 @@ function drawOutroStatsCard(
   ctx.font = `800 ${Math.round(34 * s)}px "Space Grotesk", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(project.title, width / 2, cardY + 52 * s, cardW - 48 * s);
+  ctx.fillText(project.title, cardCx, cardY + 52 * s, cardW - 48 * s);
 
   if (project.subtitle) {
     ctx.fillStyle = palette.hudSubtext;
     ctx.font = `600 ${Math.round(20 * s)}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    ctx.fillText(project.subtitle, width / 2, cardY + 90 * s, cardW - 48 * s);
+    ctx.fillText(project.subtitle, cardCx, cardY + 90 * s, cardW - 48 * s);
   }
 
   const distVal =
@@ -589,19 +632,23 @@ function drawOutroStatsCard(
     { value: formatNumber(Math.round(distVal * countUp), locale), label: distUnit },
     { value: `${Math.max(1, Math.round(outro.stats.days * countUp))}`, label: t.videoOverlay.statDays },
     { value: `${Math.max(1, Math.round(outro.stats.stops * countUp))}`, label: t.videoOverlay.statStops },
-    { value: `${Math.max(1, Math.round(outro.stats.photos * countUp))}`, label: t.videoOverlay.statPhotos },
+    {
+      value: outro.stats.photos <= 0 ? '0' : `${Math.max(1, Math.round(outro.stats.photos * countUp))}`,
+      label: t.videoOverlay.statPhotos,
+    },
   ];
 
   const colW = (cardW - 48 * s) / 4;
+  const metricMaxW = Math.max(1, colW - 6 * s);
   metrics.forEach((m, idx) => {
     const mx = cardX + 24 * s + colW * idx + colW / 2;
     ctx.fillStyle = palette.accent;
     ctx.font = `800 ${Math.round(44 * s)}px "Space Grotesk", system-ui, sans-serif`;
-    ctx.fillText(m.value, mx, cardY + 168 * s);
+    ctx.fillText(m.value, mx, cardY + 168 * s, metricMaxW);
 
     ctx.fillStyle = palette.hudSubtext;
     ctx.font = `700 ${Math.round(16 * s)}px "JetBrains Mono", monospace`;
-    ctx.fillText(m.label, mx, cardY + 212 * s);
+    ctx.fillText(m.label, mx, cardY + 212 * s, metricMaxW);
   });
 
   ctx.restore();
@@ -626,7 +673,7 @@ function drawAttribution(
 
   drawRoundedRectPath(ctx, x, y, pillW, pillH, 17 * s);
   ctx.fillStyle = palette.hudBg;
-  ctx.globalAlpha = 0.72;
+  ctx.globalAlpha = 0.9;
   ctx.fill();
 
   ctx.globalAlpha = 0.9;
