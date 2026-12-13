@@ -3,6 +3,8 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Database,
   Download,
   Film,
@@ -16,6 +18,7 @@ import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { probeWebCodecsH264 } from '@/lib/renderer/capabilities';
 import { exportTripToMp4 } from '@/lib/renderer/webcodecs-export';
 import { getAssetWorkingBlob } from '@/lib/storage/db';
+import { slugifyFilename } from '@/lib/utils/trip-format';
 import type {
   ExportDiagnostics,
   ExportProgress,
@@ -45,6 +48,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
   const [mp4Url, setMp4Url] = useState<string | null>(null);
   const [mp4SizeMb, setMp4SizeMb] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showTechnicalDetails, setShowTechnicalDetails] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const mapHostRef = useRef<HTMLDivElement | null>(null);
@@ -91,9 +95,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
       progress.phase === 'rendering' ||
       progress.phase === 'muxing');
 
+  const isPhase1 =
+    progress !== null && (progress.phase === 'preparing' || progress.phase === 'caching');
+
   async function handleStartExport() {
     setErrorMsg(null);
     setDiagnostics(null);
+    setShowTechnicalDetails(false);
     if (mp4Url) {
       URL.revokeObjectURL(mp4Url);
       setMp4Url(null);
@@ -158,11 +166,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
 
   function handleDownload() {
     if (!mp4Url) return;
-    const slug =
-      project.title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'triplapse-trip';
+    const slug = slugifyFilename(project.title, 'triplapse-trip');
     const a = document.createElement('a');
     a.href = mp4Url;
     a.download = `${slug}-${project.settings.aspectRatio.replace(':', 'x')}-${quality}-${fps}fps.mp4`;
@@ -173,12 +177,13 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
     if (isRunning) {
       abortRef.current?.abort();
     }
+    setShowTechnicalDetails(false);
     onClose();
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated shadow-2xl">
+      <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-strong bg-surface-elevated shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border-subtle px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -201,7 +206,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
         </div>
 
         {/* Body */}
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 overflow-y-auto p-5">
           {!mp4Url ? (
             <>
               {/* Resolution Presets */}
@@ -314,9 +319,11 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                         }`}
                       />
                       <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-white backdrop-blur">
-                        {progress.phase === 'caching'
-                          ? t.exportModal.phase1Caching
-                          : t.exportModal.phase2Encoding}
+                        {progress.phase === 'preparing'
+                          ? t.exportModal.phase1Preparing
+                          : progress.phase === 'caching'
+                            ? t.exportModal.phase1Caching
+                            : t.exportModal.phase2Encoding}
                       </span>
                     </div>
                   </div>
@@ -324,7 +331,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="flex items-center gap-2 font-medium text-ink">
-                        {progress.phase === 'caching' ? (
+                        {isPhase1 ? (
                           <Database className="h-3.5 w-3.5 animate-pulse text-info-text" />
                         ) : (
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-text" />
@@ -337,7 +344,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       <div
                         style={{ width: `${progress.percent}%` }}
                         className={`h-full rounded-full transition-all duration-150 ${
-                          progress.phase === 'caching'
+                          isPhase1
                             ? 'bg-gradient-to-r from-sky-500 to-cyan-400'
                             : 'bg-gradient-to-r from-accent to-accent-end'
                         }`}
@@ -412,6 +419,7 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                       setMp4Url(null);
                       setDiagnostics(null);
                       setProgress(null);
+                      setShowTechnicalDetails(false);
                     }}
                     className="text-success-text underline hover:opacity-80"
                   >
@@ -420,41 +428,64 @@ export function ExportModal({ project, open, onClose }: ExportModalProps) {
                 </div>
 
                 {diagnostics && (
-                  <div className="space-y-1 font-mono text-[10px] text-success-text opacity-90">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="inline-flex items-center gap-1">
-                        <ShieldCheck className="h-3 w-3" />
-                        {t.exportModal.framesVerified(
-                          diagnostics.verifiedFrames,
-                          diagnostics.totalFrames
-                        )}
-                      </span>
-                      <span>· {t.exportModal.tilesCached(diagnostics.tilesCached)}</span>
-                      <span>· {t.exportModal.blankFrames(diagnostics.unverifiedFrames)}</span>
-                      <span>
-                        · {t.exportModal.totalElapsed(formatDurationSec(diagnostics.elapsedMs))}
-                      </span>
-                    </div>
-                    <div
-                      data-testid="export-benchmark-stats"
-                      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-success-text opacity-80"
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      aria-expanded={showTechnicalDetails}
+                      onClick={() => setShowTechnicalDetails((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text/85 hover:text-success-text"
                     >
-                      <span>{diagnostics.pipelineMode}</span>
-                      <span>
-                        · {t.exportModal.renderEncodeStat((diagnostics.renderEncodeMs / 1000).toFixed(2))}
-                      </span>
-                      <span>· {diagnostics.renderFps} fps</span>
-                      <span>· {t.exportModal.avgFrameStat(diagnostics.avgFrameMs)}</span>
-                      <span>
-                        ·{' '}
-                        {t.exportModal.stageTimingStat(
-                          (diagnostics.stageTimingMs.mapPaintMs / 1000).toFixed(1),
-                          (diagnostics.stageTimingMs.blankProbeMs / 1000).toFixed(1),
-                          (diagnostics.stageTimingMs.compositeMs / 1000).toFixed(1),
-                          (diagnostics.stageTimingMs.encodeMuxMs / 1000).toFixed(1)
-                        )}
-                      </span>
-                    </div>
+                      {showTechnicalDetails ? (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      )}
+                      {showTechnicalDetails
+                        ? t.exportModal.technicalDetailsHide
+                        : t.exportModal.technicalDetailsShow}
+                    </button>
+
+                    {showTechnicalDetails && (
+                      <div className="mt-1.5 space-y-1 font-mono text-[10px] text-success-text opacity-90">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span className="inline-flex items-center gap-1">
+                            <ShieldCheck className="h-3 w-3" />
+                            {t.exportModal.framesVerified(
+                              diagnostics.verifiedFrames,
+                              diagnostics.totalFrames
+                            )}
+                          </span>
+                          <span>· {t.exportModal.tilesCached(diagnostics.tilesCached)}</span>
+                          <span>· {t.exportModal.blankFrames(diagnostics.unverifiedFrames)}</span>
+                          <span>
+                            · {t.exportModal.totalElapsed(formatDurationSec(diagnostics.elapsedMs))}
+                          </span>
+                        </div>
+                        <div
+                          data-testid="export-benchmark-stats"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-success-text opacity-80"
+                        >
+                          <span>{diagnostics.pipelineMode}</span>
+                          <span>
+                            ·{' '}
+                            {t.exportModal.renderEncodeStat(
+                              (diagnostics.renderEncodeMs / 1000).toFixed(2)
+                            )}
+                          </span>
+                          <span>· {diagnostics.renderFps} fps</span>
+                          <span>· {t.exportModal.avgFrameStat(diagnostics.avgFrameMs)}</span>
+                          <span>
+                            ·{' '}
+                            {t.exportModal.stageTimingStat(
+                              (diagnostics.stageTimingMs.mapPaintMs / 1000).toFixed(1),
+                              (diagnostics.stageTimingMs.blankProbeMs / 1000).toFixed(1),
+                              (diagnostics.stageTimingMs.compositeMs / 1000).toFixed(1),
+                              (diagnostics.stageTimingMs.encodeMuxMs / 1000).toFixed(1)
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

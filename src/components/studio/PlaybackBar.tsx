@@ -6,10 +6,10 @@ import { useI18n } from '@/components/i18n/I18nProvider';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { useStudioStore } from '@/store/studio-store';
 
-function formatTime(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
+function formatTimeSec(totalSec: number): string {
+  const clamped = Math.max(0, Math.round(totalSec));
+  const m = Math.floor(clamped / 60);
+  const s = clamped % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
@@ -32,23 +32,29 @@ export function PlaybackBar() {
   if (!project || !schedule) return null;
 
   const total = schedule.totalDurationMs;
-  const pct = total > 0 ? Math.min(100, (currentTimeMs / total) * 100) : 0;
+  const totalRoundedSec = Math.max(0, Math.round(total / 1000));
+  const elapsedSec =
+    total > 0 && currentTimeMs >= total - 20
+      ? totalRoundedSec
+      : Math.min(totalRoundedSec, Math.max(0, Math.floor(currentTimeMs / 1000)));
+  const pct = total > 0 ? Math.max(0, Math.min(100, (currentTimeMs / total) * 100)) : 0;
 
   const stopTicks = schedule.segments
     .filter((seg): seg is Extract<typeof seg, { type: 'stop' }> => seg.type === 'stop')
     .map((seg) => {
       const stop = project.stops[seg.stopIndex];
       const midMs = (seg.startMs + seg.endMs) / 2;
+      const rawPct = total > 0 ? (midMs / total) * 100 : 0;
       return {
         stopId: seg.stopId,
         name: stop?.name ?? `#${seg.stopIndex + 1}`,
-        leftPct: total > 0 ? (midMs / total) * 100 : 0,
+        leftPct: Math.max(0, Math.min(100, rawPct)),
       };
     });
 
   return (
-    <div className="theme-panel border-t border-border-subtle px-4 py-3">
-      <div className="mx-auto flex max-w-2xl items-center gap-3">
+    <div className="theme-panel border-t border-border-subtle px-3 py-2.5 sm:px-4 sm:py-3">
+      <div className="mx-auto flex max-w-2xl flex-wrap items-center gap-x-2.5 gap-y-2 sm:flex-nowrap sm:gap-3">
         <button
           type="button"
           onClick={() => {
@@ -60,7 +66,7 @@ export function PlaybackBar() {
             }
           }}
           aria-label={isPlaying ? t.playback.pauseAria : t.playback.playAria}
-          className="theme-cta-shadow flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition hover:bg-accent-hover"
+          className="theme-cta-shadow order-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg transition hover:bg-accent-hover"
         >
           {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
@@ -72,17 +78,17 @@ export function PlaybackBar() {
             setPlaying(true);
           }}
           title={t.playback.restartTitle}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
+          className="order-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border-strong bg-surface-elevated text-ink-secondary transition hover:border-border-hover hover:text-ink"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
 
-        <span className="w-24 shrink-0 font-mono text-xs text-ink-secondary">
-          {formatTime(currentTimeMs)} / {formatTime(total)}
+        <span className="order-3 shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-ink-secondary">
+          {formatTimeSec(elapsedSec)} / {formatTimeSec(totalRoundedSec)}
         </span>
 
         {/* Interactive Scrubber with Stop Tick Markers */}
-        <div className="relative flex flex-1 items-center py-2">
+        <div className="relative order-5 flex basis-full items-center py-2 sm:order-4 sm:basis-auto sm:flex-1">
           <div className="theme-scrubber-track h-1.5 w-full overflow-hidden rounded-full">
             <div
               style={{ width: `${pct}%` }}
@@ -121,7 +127,7 @@ export function PlaybackBar() {
             type="button"
             onClick={toggleSafeZones}
             title={t.playback.reelsGuideTitle}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+            className={`order-4 ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition sm:order-5 sm:ml-0 ${
               showSafeZones
                 ? 'border-warn-border bg-warn-soft text-warn-text'
                 : 'border-border-subtle bg-surface-elevated text-ink-muted hover:text-ink'

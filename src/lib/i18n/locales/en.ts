@@ -26,10 +26,21 @@ export const en: Messages = {
     alreadyHaveBackupSuffix: 'project file downloaded from the Studio.',
     errorRestoreBackup:
       'Failed to restore backup. Please choose a .triplapse.zip file exported from the Studio.',
-    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') =>
-      `${stops} ${stops === 1 ? 'stop' : 'stops'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceFormatted} ${unit}`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') => {
+      const distanceLabel = /\b(km|mi)$/i.test(distanceFormatted.trim())
+        ? distanceFormatted.trim()
+        : `${distanceFormatted} ${unit}`;
+      return `${stops} ${stops === 1 ? 'stop' : 'stops'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceLabel}`;
+    },
     openTrip: 'Open',
     deleteTripAria: (title) => `Delete ${title}`,
+    deleteConfirmTitle: (title) => `Delete "${title}"?`,
+    deleteConfirmBody:
+      'This will permanently remove this saved trip and its local photo copies from this device.',
+    deleteCancel: 'Cancel',
+    deleteConfirmAction: 'Delete Trip',
+    deletingTrip: 'Deleting…',
+    errorDeleteTrip: 'Failed to delete this saved trip. Please try again.',
   },
   importWizard: {
     sampleTitle: 'Or Try a Sample Trip',
@@ -124,6 +135,12 @@ export const en: Messages = {
     saving: 'Saving…',
     saved: 'Saved',
     exportVideo: 'Export Video',
+    undoTitle: 'Undo (Ctrl/Cmd+Z)',
+    redoTitle: 'Redo (Ctrl/Cmd+Shift+Z)',
+    undoAria: 'Undo',
+    redoAria: 'Redo',
+    tabStops: (count) => `Stops (${count})`,
+    tabStyle: 'Style',
   },
   stopSidebar: {
     title: (count) => `Your Stops (${count})`,
@@ -152,8 +169,23 @@ export const en: Messages = {
     movePin: 'Move Pin',
     clickMap: 'Click map…',
     deleteStop: 'Delete',
+    featuredLimitWarning:
+      'Maximum 4 collage photos per stop. Deselect one before adding another.',
+    dismissWarningAria: 'Dismiss warning',
+    featuredOrderLabel: 'Collage Order',
+    movePhotoEarlierAria: (filename) => `Move ${filename} earlier in collage`,
+    movePhotoLaterAria: (filename) => `Move ${filename} later in collage`,
+    featuredPhotoSelectedAria: (filename, position) =>
+      `${filename} selected at collage position ${position}`,
+    featuredPhotoUnselectedAria: (filename) => `Select ${filename} for collage`,
+    stopDeletedBanner: (name) => `Removed "${name}"`,
+    undoAction: 'Undo',
     unplacedTitle: (count) => `Photos Without a Stop (${count})`,
     unplacedHint: 'Click a photo to add it to the selected stop:',
+    unplacedSelectStopFirst: 'Select a stop above first, then click a photo to add it.',
+    unplacedAssignToStopHint: (stopName) => `Click a photo to add it to ${stopName}:`,
+    assignPhotoToStopTitle: (filename, stopName) => `Add ${filename} to ${stopName}`,
+    unplacedSelectStopTitle: (filename) => `Select a stop first to assign ${filename}`,
     transportModes: {
       flight: 'Flight',
       train: 'Train',
@@ -171,7 +203,8 @@ export const en: Messages = {
   },
   stage: {
     coveredBySocialUi: 'Covered by Reels / TikTok UI',
-    pinPickingBanner: 'Click anywhere on the map to move this stop pin',
+    pinPickingBanner: 'Drag or zoom the map, then click to place this stop pin',
+    cancelPinPicking: 'Cancel',
     loadingMap: 'Loading map…',
   },
   playback: {
@@ -231,6 +264,7 @@ export const en: Messages = {
     durationLabel: (formatted) => `Duration: ${formatted}`,
     fpsCodecLabel: (fps) => `${fps} fps H.264`,
     estimatedSize: (mb) => `Est. ~${mb} MB`,
+    phase1Preparing: 'Phase 1 · Preparing',
     phase1Caching: 'Phase 1 · Caching Tiles',
     phase2Encoding: 'Phase 2 · Encoding',
     elapsed: (formatted) => `Elapsed: ${formatted}`,
@@ -242,6 +276,8 @@ export const en: Messages = {
     mp4Ready: (sizeMb, width, height, fps) =>
       `MP4 ready (${sizeMb} MB · ${width}×${height} · ${fps}fps)`,
     renderAgain: 'Render again',
+    technicalDetailsShow: 'Technical details',
+    technicalDetailsHide: 'Hide technical details',
     framesVerified: (verified, total) => `${verified}/${total} frames map-verified`,
     blankFrames: (count) => `${count} blank frames`,
     totalElapsed: (formatted) => `${formatted} total`,

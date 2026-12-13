@@ -26,10 +26,21 @@ export const ptBR: Messages = {
     alreadyHaveBackupSuffix: 'baixado no Estúdio.',
     errorRestoreBackup:
       'Não foi possível restaurar o backup. Escolha um arquivo .triplapse.zip exportado do Estúdio.',
-    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') =>
-      `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceFormatted} ${unit}`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') => {
+      const distanceLabel = /\b(km|mi)$/i.test(distanceFormatted.trim())
+        ? distanceFormatted.trim()
+        : `${distanceFormatted} ${unit}`;
+      return `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceLabel}`;
+    },
     openTrip: 'Abrir',
     deleteTripAria: (title) => `Excluir ${title}`,
+    deleteConfirmTitle: (title) => `Excluir "${title}"?`,
+    deleteConfirmBody:
+      'Isso removerá permanentemente esta viagem salva e suas cópias locais de fotos deste dispositivo.',
+    deleteCancel: 'Cancelar',
+    deleteConfirmAction: 'Excluir Viagem',
+    deletingTrip: 'Excluindo…',
+    errorDeleteTrip: 'Não foi possível excluir esta viagem salva. Tente novamente.',
   },
   importWizard: {
     sampleTitle: 'Ou Experimente uma Viagem de Exemplo',
@@ -125,6 +136,12 @@ export const ptBR: Messages = {
     saving: 'Salvando…',
     saved: 'Salvo',
     exportVideo: 'Exportar Vídeo',
+    undoTitle: 'Desfazer (Ctrl/Cmd+Z)',
+    redoTitle: 'Refazer (Ctrl/Cmd+Shift+Z)',
+    undoAria: 'Desfazer',
+    redoAria: 'Refazer',
+    tabStops: (count) => `Paradas (${count})`,
+    tabStyle: 'Estilo',
   },
   stopSidebar: {
     title: (count) => `Suas Paradas (${count})`,
@@ -153,8 +170,24 @@ export const ptBR: Messages = {
     movePin: 'Mover Pino',
     clickMap: 'Clique no mapa…',
     deleteStop: 'Excluir',
+    featuredLimitWarning:
+      'Máximo de 4 fotos na colagem por parada. Remova uma antes de adicionar outra.',
+    dismissWarningAria: 'Dispensar aviso',
+    featuredOrderLabel: 'Ordem da Colagem',
+    movePhotoEarlierAria: (filename) => `Mover ${filename} para antes na colagem`,
+    movePhotoLaterAria: (filename) => `Mover ${filename} para depois na colagem`,
+    featuredPhotoSelectedAria: (filename, position) =>
+      `${filename} selecionada na posição ${position} da colagem`,
+    featuredPhotoUnselectedAria: (filename) => `Selecionar ${filename} para a colagem`,
+    stopDeletedBanner: (name) => `"${name}" removida`,
+    undoAction: 'Desfazer',
     unplacedTitle: (count) => `Fotos Sem Parada (${count})`,
     unplacedHint: 'Clique em uma foto para adicioná-la à parada selecionada:',
+    unplacedSelectStopFirst:
+      'Selecione uma parada acima primeiro e depois clique em uma foto para adicioná-la.',
+    unplacedAssignToStopHint: (stopName) => `Clique em uma foto para adicioná-la a ${stopName}:`,
+    assignPhotoToStopTitle: (filename, stopName) => `Adicionar ${filename} a ${stopName}`,
+    unplacedSelectStopTitle: (filename) => `Selecione uma parada primeiro para atribuir ${filename}`,
     transportModes: {
       flight: 'Voo',
       train: 'Trem',
@@ -172,7 +205,8 @@ export const ptBR: Messages = {
   },
   stage: {
     coveredBySocialUi: 'Coberto pelos botões do Reels / TikTok',
-    pinPickingBanner: 'Clique em qualquer ponto do mapa para mover o pino desta parada',
+    pinPickingBanner: 'Arraste ou dê zoom no mapa e clique para posicionar este pino',
+    cancelPinPicking: 'Cancelar',
     loadingMap: 'Carregando mapa…',
   },
   playback: {
@@ -232,6 +266,7 @@ export const ptBR: Messages = {
     durationLabel: (formatted) => `Duração: ${formatted}`,
     fpsCodecLabel: (fps) => `${fps} fps H.264`,
     estimatedSize: (mb) => `Est. ~${mb} MB`,
+    phase1Preparing: 'Fase 1 · Preparando',
     phase1Caching: 'Fase 1 · Cache de Tiles',
     phase2Encoding: 'Fase 2 · Codificação',
     elapsed: (formatted) => `Decorrido: ${formatted}`,
@@ -243,6 +278,8 @@ export const ptBR: Messages = {
     mp4Ready: (sizeMb, width, height, fps) =>
       `MP4 pronto (${sizeMb} MB · ${width}×${height} · ${fps}fps)`,
     renderAgain: 'Renderizar novamente',
+    technicalDetailsShow: 'Detalhes técnicos',
+    technicalDetailsHide: 'Ocultar detalhes técnicos',
     framesVerified: (verified, total) => `${verified}/${total} quadros verificados no mapa`,
     blankFrames: (count) => `${count} quadros em branco`,
     totalElapsed: (formatted) => `${formatted} no total`,

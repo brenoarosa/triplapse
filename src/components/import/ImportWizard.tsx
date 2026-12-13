@@ -526,7 +526,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
                   placeholder={t.importWizard.pastePlaceholder}
-                  className="flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
+                  className="min-w-0 flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
                 />
                 <button
                   type="button"

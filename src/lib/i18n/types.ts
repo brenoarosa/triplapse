@@ -58,6 +58,12 @@ export interface Messages {
     ) => string;
     openTrip: string;
     deleteTripAria: (title: string) => string;
+    deleteConfirmTitle: (title: string) => string;
+    deleteConfirmBody: string;
+    deleteCancel: string;
+    deleteConfirmAction: string;
+    deletingTrip: string;
+    errorDeleteTrip: string;
   };
   importWizard: {
     sampleTitle: string;
@@ -116,6 +122,12 @@ export interface Messages {
     saving: string;
     saved: string;
     exportVideo: string;
+    undoTitle: string;
+    redoTitle: string;
+    undoAria: string;
+    redoAria: string;
+    tabStops: (count: number) => string;
+    tabStyle: string;
   };
   stopSidebar: {
     title: (count: number) => string;
@@ -143,14 +155,28 @@ export interface Messages {
     movePin: string;
     clickMap: string;
     deleteStop: string;
+    featuredLimitWarning: string;
+    dismissWarningAria: string;
+    featuredOrderLabel: string;
+    movePhotoEarlierAria: (filename: string) => string;
+    movePhotoLaterAria: (filename: string) => string;
+    featuredPhotoSelectedAria: (filename: string, position: number) => string;
+    featuredPhotoUnselectedAria: (filename: string) => string;
+    stopDeletedBanner: (name: string) => string;
+    undoAction: string;
     unplacedTitle: (count: number) => string;
     unplacedHint: string;
+    unplacedSelectStopFirst: string;
+    unplacedAssignToStopHint: (stopName: string) => string;
+    assignPhotoToStopTitle: (filename: string, stopName: string) => string;
+    unplacedSelectStopTitle: (filename: string) => string;
     transportModes: Record<TransportMode, string>;
     collageLayouts: Record<CollageLayout, string>;
   };
   stage: {
     coveredBySocialUi: string;
     pinPickingBanner: string;
+    cancelPinPicking: string;
     loadingMap: string;
   };
   playback: {
@@ -193,6 +219,7 @@ export interface Messages {
     durationLabel: (formatted: string) => string;
     fpsCodecLabel: (fps: number) => string;
     estimatedSize: (mb: number) => string;
+    phase1Preparing: string;
     phase1Caching: string;
     phase2Encoding: string;
     elapsed: (formatted: string) => string;
@@ -203,6 +230,8 @@ export interface Messages {
     renderButton: (quality: '1080p' | '720p', fps: number) => string;
     mp4Ready: (sizeMb: number, width: number, height: number, fps: number) => string;
     renderAgain: string;
+    technicalDetailsShow: string;
+    technicalDetailsHide: string;
     framesVerified: (verified: number, total: number) => string;
     blankFrames: (count: number) => string;
     totalElapsed: (formatted: string) => string;
