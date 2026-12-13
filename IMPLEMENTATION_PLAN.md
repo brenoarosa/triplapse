@@ -55,6 +55,8 @@ triplapse/
 │   └── 06-claire-dubois-boutique-travel-advisor.md
 ├── src/
 │   ├── app/
+│   │   ├── favicon.ico                  # Multi-size (48×48, 32×32, 16×16) tilted-compass & plane app icon
+│   │   ├── icon.svg                     # Scalable Warm Atlas brand emblem (tilted 3D compass + crossing airplane)
 │   │   ├── globals.css                  # Tailwind v4 + MapLibre CSS + custom scrollbars
 │   │   ├── layout.tsx                   # Fonts (Plus Jakarta Sans, Space Grotesk, JetBrains Mono) + I18nProvider
 │   │   ├── page.tsx                     # Home: Import Wizard + Saved Local Trips & Portable Backup Restore
@@ -108,7 +110,8 @@ triplapse/
 │   └── components/
 │       ├── common/
 │       │   ├── LanguageSwitcher.tsx     # Compact inline-SVG flag button + EN / PT-BR / ES / FR dropdown (localStorage)
-│       │   └── PlaceSearchInput.tsx     # Debounced Photon + offline place autocomplete
+│       │   ├── PlaceSearchInput.tsx     # Debounced Photon + offline place autocomplete
+│       │   └── TriplapseLogo.tsx        # Custom inline-SVG brand logo (tilted 3D compass + plane; mark & badge variants)
 │       ├── i18n/
 │       │   └── I18nProvider.tsx         # Client browser-locale detection context + <html lang>/title sync
 │       ├── import/

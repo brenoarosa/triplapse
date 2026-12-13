@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { TriplapseLogo } from '@/components/common/TriplapseLogo';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { ImportWizard } from '@/components/import/ImportWizard';
 import { formatNumber } from '@/lib/i18n';
@@ -84,7 +85,7 @@ export default function HomePage() {
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-10 sm:gap-4">
         <div className="flex items-center gap-3">
           <div className="theme-cta-shadow flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent-end text-accent-fg sm:h-11 sm:w-11">
-            <Compass className="h-5 w-5 sm:h-6 sm:w-6" />
+            <TriplapseLogo className="h-9 w-9 sm:h-10 sm:w-10" />
           </div>
           <div>
             <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-2xl">

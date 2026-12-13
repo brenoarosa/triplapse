@@ -184,7 +184,7 @@ flowchart LR
 - **Ingestion & Parsing:** `exifr` (EXIF 2.3 GPS + `OffsetTimeOriginal` timestamps), `jszip` (bounded streaming Album ZIP, Takeout sidecars, schema-validated `.triplapse.zip` backups)
 - **State & Local Persistence:** `zustand` (studio & playback state with debounced persistence), `idb` (`IndexedDB` with atomic `trips` + `assets` transactions)
 - **Video Encoding:** Browser `WebCodecs` (`VideoEncoder`, `VideoFrame`) + `mp4-muxer` (fast-start H.264 ISO BMFF)
-- **UI & Icons:** `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
+- **UI & Icons:** Custom inline-SVG Triplapse brand logo (`TriplapseLogo` + `icon.svg` / multi-size `favicon.ico`), `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
 - **Testing & Fixtures:** `vitest` (25 unit & integration tests across 4 mock trips, animation engine, i18n, and security/input hardening) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
 
 ---
