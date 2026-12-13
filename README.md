@@ -67,7 +67,7 @@ Creating a polished travel recap video usually takes hours of manual keyframing 
    - **4 Built-in Example Trips:** Launch Japan, Italy, Patagonia, or Rio de Janeiro straight into the Studio in one click (running the real EXIF extraction + adaptive stop clustering pipeline).
    - **Local Photos, Album ZIP & Takeout ZIP Upload:** Drag-and-drop local JPEGs/PNGs/WebPs/HEICs, a Google Photos web *"Download all"* album `.zip` (embedded EXIF GPS + timestamps), or a Google Takeout `.zip` (automatically pairs `.supplemental-metadata.json` / `.json` sidecars).
    - **Manual Stops & Quick Itinerary Builder:** Search and add cities/landmarks with dates, or paste a plain-text itinerary (e.g., `"Oct 10-12 Tokyo\nOct 13-14 Hakone (train)..."`) — photos without GPS are bucketed by destination local calendar day, and any remaining photos without EXIF land in the Studio's **Unplaced Photos** tray for one-click assignment.
-   - **Portable Project Backups:** Save and restore complete projects (metadata + downscaled photos) as `.triplapse.zip`.
+   - **Portable Project Backups:** Save and restore complete projects (metadata + downscaled photos) as `.triplapse.zip` from the Studio and the Home screen's Saved Trips / Backup Restore section.
 
 2. **Instant Smart Auto-Generation**
    - Adaptive spatio-temporal clustering groups geotagged photos into clean chronological **Stops** (from 18 km city-level clustering on international trips down to 0.6–1.8 km neighborhood clustering on single-city weekend trips) with reverse-geocoded place names.

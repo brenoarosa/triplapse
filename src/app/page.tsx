@@ -1,15 +1,31 @@
 'use client';
 
-import { ArrowRight, Compass, Film, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowRight,
+  Compass,
+  FileArchive,
+  Film,
+  Loader2,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ImportWizard } from '@/components/import/ImportWizard';
 import { deleteTrip, getAssetThumbBlob, listTrips } from '@/lib/storage/db';
+import { importTripBackupZip } from '@/lib/storage/project-io';
 import type { TripProject } from '@/types/trip';
 
 export default function HomePage() {
+  const router = useRouter();
   const [trips, setTrips] = useState<TripProject[]>([]);
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
 
   const refreshTrips = useCallback(async () => {
     try {
@@ -43,16 +59,35 @@ export default function HomePage() {
     await refreshTrips();
   }
 
+  async function handleRestoreBackup(fileList: FileList | null) {
+    const file = fileList?.[0];
+    if (!file) return;
+    setBackupError(null);
+    setRestoringBackup(true);
+    try {
+      const restored = await importTripBackupZip(file);
+      await refreshTrips();
+      router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
+    } catch (err) {
+      setBackupError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to restore backup. Please choose a .triplapse.zip file exported from the Studio.'
+      );
+      setRestoringBackup(false);
+    }
+  }
+
   return (
-    <main className="mx-auto max-w-5xl px-5 py-10">
+    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-5 sm:py-10">
       {/* Header */}
-      <header className="mb-10 flex flex-wrap items-center justify-between gap-4">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3 sm:mb-10 sm:gap-4">
         <div className="flex items-center gap-3">
-          <div className="theme-cta-shadow flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent-end text-accent-fg">
-            <Compass className="h-6 w-6" />
+          <div className="theme-cta-shadow flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-accent-end text-accent-fg sm:h-11 sm:w-11">
+            <Compass className="h-5 w-5 sm:h-6 sm:w-6" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight text-ink">
+            <h1 className="font-display text-xl font-bold tracking-tight text-ink sm:text-2xl">
               Triplapse
             </h1>
             <p className="text-xs text-ink-muted">
@@ -61,34 +96,78 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3.5 py-1.5 text-xs font-medium text-success-text">
-          <ShieldCheck className="h-3.5 w-3.5" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-success-border bg-success-soft px-3 py-1.5 text-xs font-medium text-success-text sm:px-3.5">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
           100% Private · Your photos never leave your device
         </div>
       </header>
 
       {/* Create New Trip Wizard */}
-      <section className="mb-12">
-        <div className="mb-4">
-          <h2 className="font-display text-lg font-semibold text-ink">Create a Trip Video</h2>
-          <p className="text-sm text-ink-muted">
-            Drop your trip photos or a Google Photos ZIP — or add your stops yourself and customize
-            everything in the Studio.
-          </p>
+      <section className="mb-8 sm:mb-12">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-ink">Create a Trip Video</h2>
+            <p className="text-sm text-ink-muted">
+              Choose your trip photos or a Google Photos ZIP — or add your stops yourself and
+              customize everything in the Studio.
+            </p>
+          </div>
+          <a
+            href="#sample-trips"
+            className="inline-flex items-center gap-1 text-xs font-medium text-accent-text transition hover:underline"
+          >
+            Or try a sample trip
+            <ArrowDown className="h-3.5 w-3.5" />
+          </a>
         </div>
         <ImportWizard onTripCreated={refreshTrips} />
       </section>
 
-      {/* Saved Local Trips */}
-      {trips.length > 0 && (
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
-              <Film className="h-4 w-4 text-accent-text" />
-              Saved Trips ({trips.length})
-            </h2>
-            <span className="text-xs text-ink-faint">Saved automatically on this device</span>
+      {/* Hidden input for restoring portable .triplapse.zip backups */}
+      <input
+        ref={backupInputRef}
+        type="file"
+        accept=".zip"
+        className="hidden"
+        onChange={(e) => {
+          handleRestoreBackup(e.target.files);
+          e.target.value = '';
+        }}
+      />
+
+      {/* Saved Local Trips & Portable Backup Restore */}
+      {trips.length > 0 ? (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-ink">
+                <Film className="h-4 w-4 text-accent-text" />
+                Saved Trips ({trips.length})
+              </h2>
+              <span className="text-xs text-ink-faint">Saved automatically on this device</span>
+            </div>
+
+            <button
+              type="button"
+              disabled={restoringBackup}
+              onClick={() => backupInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
+            >
+              {restoringBackup ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileArchive className="h-3.5 w-3.5" />
+              )}
+              {restoringBackup ? 'Restoring…' : 'Restore Backup (.zip)'}
+            </button>
           </div>
+
+          {backupError && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft p-3.5 text-xs text-danger-text">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" />
+              <span>{backupError}</span>
+            </div>
+          )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {trips.map((trip) => {
@@ -143,7 +222,7 @@ export default function HomePage() {
                     type="button"
                     aria-label={`Delete ${trip.title}`}
                     onClick={() => handleDeleteTrip(trip.id)}
-                    className="absolute right-2.5 top-2.5 rounded-lg bg-black/65 p-1.5 text-white/80 opacity-0 backdrop-blur transition hover:bg-accent hover:text-accent-fg group-hover:opacity-100"
+                    className="absolute right-2.5 top-2.5 rounded-lg bg-black/65 p-1.5 text-white/85 opacity-90 backdrop-blur transition hover:bg-accent hover:text-accent-fg focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -151,6 +230,40 @@ export default function HomePage() {
               );
             })}
           </div>
+        </section>
+      ) : (
+        <section className="space-y-3 border-t border-border-subtle pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-border-subtle bg-surface/60 px-4 py-3.5">
+            <div>
+              <div className="text-xs font-medium text-ink-secondary">
+                Already have a Triplapse backup?
+              </div>
+              <p className="text-[11px] text-ink-faint">
+                Restore a <span className="font-mono">.triplapse.zip</span> project file downloaded
+                from the Studio.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={restoringBackup}
+              onClick={() => backupInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated px-3 py-1.5 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
+            >
+              {restoringBackup ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileArchive className="h-3.5 w-3.5" />
+              )}
+              {restoringBackup ? 'Restoring…' : 'Restore Backup (.zip)'}
+            </button>
+          </div>
+
+          {backupError && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-danger-border bg-danger-soft p-3.5 text-xs text-danger-text">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" />
+              <span>{backupError}</span>
+            </div>
+          )}
         </section>
       )}
     </main>

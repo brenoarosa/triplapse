@@ -5,7 +5,6 @@ import {
   Calendar,
   CheckCircle2,
   Compass,
-  FileArchive,
   ImagePlus,
   Loader2,
   Sparkles,
@@ -62,19 +61,35 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   const [parsingQuick, setParsingQuick] = useState(false);
 
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
+  const [loadingDemoSlug, setLoadingDemoSlug] = useState<DemoTripSlug | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const backupInputRef = useRef<HTMLInputElement>(null);
 
   const gpsPhotoCount = stagedPhotos.filter((s) => s.photo.location !== null).length;
 
   async function handlePhotoOrZipFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     setErrorMsg(null);
-    setBusyMessage('Reading your photos…');
 
     const files = Array.from(fileList);
+
+    // If the user drops/picks a portable Triplapse backup file here, restore it directly
+    if (files.length === 1 && files[0].name.toLowerCase().endsWith('.triplapse.zip')) {
+      setBusyMessage(`Restoring ${files[0].name}…`);
+      try {
+        const restored = await importTripBackupZip(files[0]);
+        onTripCreated?.();
+        router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : 'Failed to restore trip backup.');
+        setBusyMessage(null);
+      }
+      return;
+    }
+
+    setBusyMessage('Reading your photos…');
+
     const added: StagedPhoto[] = [];
     const tempTripId = 'staged';
 
@@ -273,6 +288,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   async function handleTryDemoTrip(slug: DemoTripSlug) {
     setErrorMsg(null);
     const chosen = DEMO_TRIPS.find((t) => t.slug === slug);
+    setLoadingDemoSlug(slug);
     setBusyMessage(`Loading ${chosen?.title ?? 'sample trip'}…`);
     try {
       const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg));
@@ -281,106 +297,21 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample trip.');
       setBusyMessage(null);
-    }
-  }
-
-  async function handleImportBackup(fileList: FileList | null) {
-    const file = fileList?.[0];
-    if (!file) return;
-    setErrorMsg(null);
-    setBusyMessage(`Opening ${file.name}…`);
-    try {
-      const restored = await importTripBackupZip(file);
-      onTripCreated?.();
-      router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to open saved trip.');
-      setBusyMessage(null);
+      setLoadingDemoSlug(null);
     }
   }
 
   const canGenerate = stagedPhotos.length > 0 || quickStops.length > 0;
+  const isBusy = Boolean(busyMessage);
 
   return (
     <div className="space-y-6">
-      {/* 4 Example Demo Trips Gallery & Backup Bar */}
-      <div className="theme-banner space-y-3 rounded-2xl border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="font-display text-sm font-semibold text-ink">
-                Try a Sample Trip
-              </div>
-              <p className="text-xs text-ink-muted">
-                Pick any sample trip to preview how Triplapse maps your route and photos in 3D.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={Boolean(busyMessage)}
-            onClick={() => backupInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border-strong bg-surface-elevated px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
-          >
-            <FileArchive className="h-3.5 w-3.5" />
-            Open Saved Trip (.zip)
-          </button>
-          <input
-            ref={backupInputRef}
-            type="file"
-            accept=".zip"
-            className="hidden"
-            onChange={(e) => handleImportBackup(e.target.files)}
-          />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {DEMO_TRIPS.map((demo) => (
-            <button
-              key={demo.slug}
-              type="button"
-              disabled={Boolean(busyMessage)}
-              onClick={() => handleTryDemoTrip(demo.slug)}
-              className="group relative overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated text-left transition hover:border-accent-border hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <div className="relative h-28 w-full overflow-hidden bg-surface-subtle">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getDemoCoverUrl(demo)}
-                  alt={demo.title}
-                  className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur">
-                  {demo.badge}
-                </span>
-                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg opacity-95 shadow transition group-hover:bg-accent-hover">
-                  <Compass className="h-3 w-3" />
-                  Preview
-                </span>
-              </div>
-              <div className="p-2.5">
-                <div className="truncate font-display text-xs font-bold text-ink">
-                  {demo.title}
-                </div>
-                <div className="mt-0.5 truncate text-[11px] text-ink-muted">{demo.tagline}</div>
-                <div className="mt-1 font-mono text-[10px] text-ink-faint">{demo.dateLabel}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Main 2-Column Ingestion Grid */}
       <div className="grid gap-4 md:grid-cols-2">
         {/* Card 1: Photos / Album ZIP / Takeout ZIP */}
-        <div className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
                 <ImagePlus className="h-4 w-4 text-accent-text" />
                 1. Add Your Photos
@@ -393,19 +324,31 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
             </div>
 
             <div
+              role="button"
+              tabIndex={0}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                handlePhotoOrZipFiles(e.dataTransfer.files);
+                if (!isBusy) handlePhotoOrZipFiles(e.dataTransfer.files);
               }}
-              onClick={() => photoInputRef.current?.click()}
-              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle px-4 py-9 text-center transition hover:border-accent-border hover:bg-surface-hover"
+              onClick={() => !isBusy && photoInputRef.current?.click()}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !isBusy) {
+                  e.preventDefault();
+                  photoInputRef.current?.click();
+                }
+              }}
+              className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-subtle px-4 py-7 text-center transition hover:border-accent-border hover:bg-surface-hover sm:py-9"
             >
               <Upload className="mb-2 h-7 w-7 text-ink-muted transition group-hover:text-accent-text" />
               <p className="text-sm font-medium text-ink">
-                Drop photos or a Google Photos ZIP here
+                Choose or drop photos, or a Google Photos ZIP
               </p>
-              <p className="mt-1 text-xs text-ink-faint">
+              <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg shadow-sm transition group-hover:bg-accent-hover">
+                <ImagePlus className="h-3.5 w-3.5" />
+                Select Photos or ZIP
+              </span>
+              <p className="mt-2.5 text-xs text-ink-faint">
                 We automatically read photo dates and locations (including Google Takeout ZIPs).
                 Photos without a location can be placed on any stop later.
               </p>
@@ -415,18 +358,21 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                 multiple
                 accept="image/*,.zip"
                 className="hidden"
-                onChange={(e) => handlePhotoOrZipFiles(e.target.files)}
+                onChange={(e) => {
+                  handlePhotoOrZipFiles(e.target.files);
+                  e.target.value = '';
+                }}
               />
             </div>
           </div>
 
           {photoStatus && (
-            <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
-              <span className="flex items-center gap-1.5 text-success-text">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {photoStatus}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span className="flex flex-wrap items-center gap-1.5 text-success-text">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>{photoStatus}</span>
                 {stagedPhotos.length > 0 && gpsPhotoCount === 0 && (
-                  <span className="text-warn-text"> — add stops on the right to place them</span>
+                  <span className="text-warn-text">— add stops in Step 2 to place them</span>
                 )}
               </span>
               <button
@@ -444,7 +390,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         </div>
 
         {/* Card 2: Manual Stops & Quick Itinerary Builder */}
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-5">
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-border-subtle bg-surface p-4 sm:p-5">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-2 font-display text-sm font-semibold text-ink">
@@ -574,11 +520,11 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
         <button
           type="button"
-          disabled={!canGenerate || Boolean(busyMessage)}
+          disabled={!canGenerate || isBusy}
           onClick={handleGenerateTrip}
           className="theme-cta-shadow inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-accent to-accent-end px-6 py-2.5 font-display text-sm font-semibold text-accent-fg transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {busyMessage ? (
+          {busyMessage && !loadingDemoSlug ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
               {busyMessage}
@@ -598,6 +544,80 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
           <span>{errorMsg}</span>
         </div>
       )}
+
+      {/* 4 Example Demo Trips Gallery */}
+      <div id="sample-trips" className="theme-banner scroll-mt-6 space-y-3 rounded-2xl border p-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-text">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <div className="font-display text-sm font-semibold text-ink">
+                Or Try a Sample Trip
+              </div>
+              <p className="text-xs text-ink-muted">
+                Pick any sample trip to preview how Triplapse maps your route and photos in 3D.
+              </p>
+            </div>
+          </div>
+
+          {loadingDemoSlug && busyMessage && (
+            <span className="hidden items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-medium text-accent-text sm:inline-flex">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {busyMessage}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+          {DEMO_TRIPS.map((demo) => {
+            const isLoadingThis = loadingDemoSlug === demo.slug;
+            return (
+              <button
+                key={demo.slug}
+                type="button"
+                disabled={isBusy}
+                onClick={() => handleTryDemoTrip(demo.slug)}
+                className="group relative overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated text-left transition hover:border-accent-border hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <div className="relative h-24 w-full overflow-hidden bg-surface-subtle sm:h-28">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getDemoCoverUrl(demo)}
+                    alt={demo.title}
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                  <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 font-mono text-[10px] font-medium text-white backdrop-blur">
+                    {demo.badge}
+                  </span>
+                  <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-accent-fg opacity-95 shadow transition group-hover:bg-accent-hover">
+                    {isLoadingThis ? (
+                      <>
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        Loading…
+                      </>
+                    ) : (
+                      <>
+                        <Compass className="h-3 w-3" />
+                        Preview
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="p-2 sm:p-2.5">
+                  <div className="truncate font-display text-xs font-bold text-ink">
+                    {demo.title}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-ink-muted">{demo.tagline}</div>
+                  <div className="mt-1 font-mono text-[10px] text-ink-faint">{demo.dateLabel}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

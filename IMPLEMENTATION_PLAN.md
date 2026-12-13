@@ -49,7 +49,7 @@ triplapse/
 │   ├── app/
 │   │   ├── globals.css                  # Tailwind v4 + MapLibre CSS + custom scrollbars
 │   │   ├── layout.tsx                   # Fonts (Plus Jakarta Sans, Space Grotesk, JetBrains Mono)
-│   │   ├── page.tsx                     # Home: Saved Local Trips + Import Wizard
+│   │   ├── page.tsx                     # Home: Import Wizard + Saved Local Trips & Portable Backup Restore
 │   │   └── studio/
 │   │       └── page.tsx                 # Static query-param Studio (/studio?id=<tripId>) inside Suspense
 │   ├── types/
@@ -95,7 +95,7 @@ triplapse/
 │       ├── common/
 │       │   └── PlaceSearchInput.tsx     # Debounced Photon + offline place autocomplete
 │       ├── import/
-│       │   └── ImportWizard.tsx         # 4-card Demo Gallery, Photo/ZIP dropzone, Manual Stops & Quick Itinerary
+│       │   └── ImportWizard.tsx         # Photo/ZIP picker, Manual Stops & Quick Itinerary, 4-card Demo Gallery
 │       └── studio/
 │           ├── StageViewport.tsx        # Synchronized MapLibre GL (tlcache://) + Canvas2D preview + safe zones
 │           ├── PlaybackBar.tsx          # Play/pause, restart, stop-tick scrubber, safe-zone toggle
@@ -335,7 +335,7 @@ export interface ExportDiagnostics {
   - `trips` store (`keyPath: 'id'`, index `'by-updated'`): stores `TripProject`.
   - `assets` store (`keyPath: 'id'`, index `'by-trip'`): stores `{ id, tripId, workingBlob, thumbBlob }`.
 - **Auto-save (`studio-store.ts`):** Zustand debounces `saveTrip` writes by `450ms`.
-- **Portable Backups (`project-io.ts`):** Exports and restores `.triplapse.zip` containing `project.json` + all downscaled photo blobs under `photos/`.
+- **Portable Backups (`project-io.ts`):** Exports and restores `.triplapse.zip` containing `project.json` + all downscaled photo blobs under `photos/`. Restore lives in the Home screen's bottom Saved Trips / Backup Restore area (and `.triplapse.zip` files dropped in Step 1 auto-restore) so first-time mobile users land directly on photo upload rather than backup import.
 
 ---
 
