@@ -26,8 +26,8 @@ export const es: Messages = {
     alreadyHaveBackupSuffix: 'descargado desde el Estudio.',
     errorRestoreBackup:
       'No se pudo restaurar la copia. Elige un archivo .triplapse.zip exportado desde el Estudio.',
-    tripCardStats: (stops, photos, distanceFormatted) =>
-      `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceFormatted} km`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') =>
+      `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceFormatted} ${unit}`,
     openTrip: 'Abrir',
     deleteTripAria: (title) => `Eliminar ${title}`,
   },
@@ -52,7 +52,7 @@ export const es: Messages = {
     step2Title: '2. Añade Paradas Manualmente',
     optional: '(opcional)',
     stopsCountBadge: (count) => `${count} ${count === 1 ? 'parada' : 'paradas'}`,
-    placeSearchPlaceholder: 'Busca y añade una ciudad o lugar (ej. Madrid, Valparaíso)…',
+    placeSearchPlaceholder: 'Añadir ciudad o lugar…',
     pasteLabel: 'O pega tu itinerario (útil si tus fotos no tienen ubicación):',
     pastePlaceholder: 'Oct 10-12 Tokio\nOct 13-14 Hakone (tren)',
     addStopsButton: 'Añadir',

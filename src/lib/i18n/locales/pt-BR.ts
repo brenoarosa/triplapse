@@ -26,8 +26,8 @@ export const ptBR: Messages = {
     alreadyHaveBackupSuffix: 'baixado no Estúdio.',
     errorRestoreBackup:
       'Não foi possível restaurar o backup. Escolha um arquivo .triplapse.zip exportado do Estúdio.',
-    tripCardStats: (stops, photos, distanceFormatted) =>
-      `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceFormatted} km`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') =>
+      `${stops} ${stops === 1 ? 'parada' : 'paradas'} · ${photos} ${photos === 1 ? 'foto' : 'fotos'} · ${distanceFormatted} ${unit}`,
     openTrip: 'Abrir',
     deleteTripAria: (title) => `Excluir ${title}`,
   },
@@ -52,7 +52,7 @@ export const ptBR: Messages = {
     step2Title: '2. Adicione Paradas Manualmente',
     optional: '(opcional)',
     stopsCountBadge: (count) => `${count} ${count === 1 ? 'parada' : 'paradas'}`,
-    placeSearchPlaceholder: 'Busque e adicione uma cidade ou lugar (ex.: São Paulo, Valparaíso)…',
+    placeSearchPlaceholder: 'Adicionar cidade ou local…',
     pasteLabel: 'Ou cole seu roteiro (útil quando as fotos não têm localização):',
     pastePlaceholder: 'Out 10-12 Tóquio\nOut 13-14 Hakone (trem)',
     addStopsButton: 'Adicionar',

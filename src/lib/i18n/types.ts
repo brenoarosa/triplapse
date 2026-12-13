@@ -50,7 +50,12 @@ export interface Messages {
     alreadyHaveBackupPrefix: string;
     alreadyHaveBackupSuffix: string;
     errorRestoreBackup: string;
-    tripCardStats: (stops: number, photos: number, distanceFormatted: string) => string;
+    tripCardStats: (
+      stops: number,
+      photos: number,
+      distanceFormatted: string,
+      unit?: 'km' | 'mi'
+    ) => string;
     openTrip: string;
     deleteTripAria: (title: string) => string;
   };

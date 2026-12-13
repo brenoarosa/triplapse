@@ -26,8 +26,8 @@ export const fr: Messages = {
     alreadyHaveBackupSuffix: 'téléchargé depuis le Studio.',
     errorRestoreBackup:
       'Impossible de restaurer la sauvegarde. Choisissez un fichier .triplapse.zip exporté depuis le Studio.',
-    tripCardStats: (stops, photos, distanceFormatted) =>
-      `${stops} ${stops === 1 ? 'étape' : 'étapes'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceFormatted} km`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') =>
+      `${stops} ${stops === 1 ? 'étape' : 'étapes'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceFormatted} ${unit}`,
     openTrip: 'Ouvrir',
     deleteTripAria: (title) => `Supprimer ${title}`,
   },
@@ -52,7 +52,7 @@ export const fr: Messages = {
     step2Title: '2. Ajoutez Vos Étapes',
     optional: '(facultatif)',
     stopsCountBadge: (count) => `${count} ${count === 1 ? 'étape' : 'étapes'}`,
-    placeSearchPlaceholder: 'Rechercher une ville ou un lieu (ex. Paris, Lisbonne)…',
+    placeSearchPlaceholder: 'Ajouter une ville ou un lieu…',
     pasteLabel: "Ou collez votre itinéraire (utile si vos photos n'ont pas de lieu) :",
     pastePlaceholder: '10-12 oct Tokyo\n13-14 oct Hakone (train)',
     addStopsButton: 'Ajouter',
