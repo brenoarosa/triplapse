@@ -206,4 +206,4 @@ flowchart LR
 
 ## Technical Reference
 
-Read [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) for the exact repository structure, TypeScript contracts, algorithms, Option 2 rendering pipeline internals, and test coverage, and [`mock-data/README.md`](./mock-data/README.md) for details on the 4 mock validation trips.
+Read [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) for the exact repository structure, TypeScript contracts, algorithms, Option 2 rendering pipeline internals, and test coverage, [`mock-data/README.md`](./mock-data/README.md) for details on the 4 mock validation trips, and [`personas/README.md`](./personas/README.md) for the 6 user personas (ages 18–49) used for structured app feedback.

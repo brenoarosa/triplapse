@@ -45,6 +45,14 @@ triplapse/
 │       ├── italy-classic/               # 9 EXIF photos, quick-itinerary, metadata (+ local ZIPs)
 │       ├── patagonia-roadtrip/          # 8 EXIF photos, quick-itinerary, metadata (+ local ZIPs)
 │       └── rio-weekend/                 # 7 EXIF photos, quick-itinerary, metadata (+ local ZIPs)
+├── personas/
+│   ├── README.md                        # Coverage matrix & feedback guide for the 6 user personas (ages 18-49)
+│   ├── 01-maya-chen-gen-z-storyteller.md
+│   ├── 02-lucas-ferreira-budget-backpacker.md
+│   ├── 03-priya-nair-weekend-explorer.md
+│   ├── 04-hannah-lindqvist-privacy-first-parent.md
+│   ├── 05-diego-morales-roadtrip-photographer.md
+│   └── 06-claire-dubois-boutique-travel-advisor.md
 ├── src/
 │   ├── app/
 │   │   ├── globals.css                  # Tailwind v4 + MapLibre CSS + custom scrollbars
