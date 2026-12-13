@@ -2,7 +2,7 @@ import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
 import { assembleTripProject } from '@/lib/intelligence/trip-assembler';
-import { saveAssetBlob, saveTrip } from '@/lib/storage/db';
+import { saveTripWithAssets, type StoredAssetRecord } from '@/lib/storage/db';
 import type {
   CollageLayout,
   MapThemeId,
@@ -147,6 +147,7 @@ export async function createDemoTrip(
   const tripId = `demo-${spec.slug}-${Date.now()}`;
 
   const photos: PhotoAsset[] = [];
+  const assetRecords: StoredAssetRecord[] = [];
 
   for (let i = 0; i < spec.filenames.length; i++) {
     const filename = spec.filenames[i];
@@ -159,7 +160,7 @@ export async function createDemoTrip(
     const processed = await processImageInBrowser(rawBlob);
     const photoId = `${tripId}-p${i + 1}`;
 
-    await saveAssetBlob({
+    assetRecords.push({
       id: photoId,
       tripId,
       workingBlob: processed.workingBlob,
@@ -202,6 +203,6 @@ export async function createDemoTrip(
     collageLayout: spec.defaultLayouts[idx % spec.defaultLayouts.length],
   }));
 
-  await saveTrip(project);
+  await saveTripWithAssets(project, assetRecords);
   return project;
 }

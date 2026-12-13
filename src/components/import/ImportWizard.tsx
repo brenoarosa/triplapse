@@ -30,7 +30,7 @@ import {
 import { extractPhotosFromZip } from '@/lib/ingestion/zip-importer';
 import { searchPlaces } from '@/lib/intelligence/geocoder';
 import { assembleTripProject, type ManualStopDraft } from '@/lib/intelligence/trip-assembler';
-import { saveAssetBlob, saveTrip } from '@/lib/storage/db';
+import { saveTripWithAssets, type StoredAssetRecord } from '@/lib/storage/db';
 import { importTripBackupZip } from '@/lib/storage/project-io';
 import type { GeoPoint, PhotoAsset, TransportMode } from '@/types/trip';
 
@@ -218,12 +218,13 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     setBusyMessage(t.importWizard.busyMappingStops);
 
     try {
-      // 1. Save staged blobs into IndexedDB under the new tripId
+      // 1. Prepare photo metadata & asset records in memory before any IndexedDB writes
       const photoAssets: PhotoAsset[] = [];
+      const assetRecords: StoredAssetRecord[] = [];
       for (let i = 0; i < stagedPhotos.length; i++) {
         const staged = stagedPhotos[i];
         const photoId = `${tripId}-p${i + 1}`;
-        await saveAssetBlob({
+        assetRecords.push({
           id: photoId,
           tripId,
           workingBlob: staged.workingBlob,
@@ -266,7 +267,8 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
         return;
       }
 
-      await saveTrip(project);
+      // 3. Atomically persist trip + photo blobs only after assembly & validation succeed
+      await saveTripWithAssets(project, assetRecords);
       onTripCreated?.();
       router.push(`/studio?id=${encodeURIComponent(project.id)}`);
     } catch (err) {

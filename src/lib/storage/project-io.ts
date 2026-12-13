@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { DEFAULT_LOCALE, getMessages, type Locale } from '@/lib/i18n';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
 import type { TripProject } from '@/types/trip';
-import { getAllTripAssets, saveAssetBlob, saveTrip } from './db';
+import { getAllTripAssets, saveTripWithAssets, type StoredAssetRecord } from './db';
 
 /**
  * Export a TripProject + all downscaled photo blobs into a portable `.triplapse.zip` backup file.
@@ -49,7 +49,8 @@ export async function importTripBackupZip(
     return { ...p, id: newId, tripId: newTripId };
   });
 
-  // Restore photo blobs from archive
+  // Restore photo blobs from archive in memory before committing atomically
+  const assetRecords: StoredAssetRecord[] = [];
   const photoEntries = zip.folder('photos');
   if (photoEntries) {
     for (const [oldId, newId] of idMap.entries()) {
@@ -60,7 +61,7 @@ export async function importTripBackupZip(
       if (!entry) continue;
       const blob = await entry.async('blob');
       const processed = await processImageInBrowser(blob);
-      await saveAssetBlob({
+      assetRecords.push({
         id: newId,
         tripId: newTripId,
         workingBlob: processed.workingBlob,
@@ -83,6 +84,6 @@ export async function importTripBackupZip(
     unplacedPhotoIds: parsed.unplacedPhotoIds.map((id) => idMap.get(id) ?? id),
   };
 
-  await saveTrip(restored);
+  await saveTripWithAssets(restored, assetRecords);
   return restored;
 }

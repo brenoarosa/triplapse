@@ -52,6 +52,25 @@ export async function saveTrip(trip: TripProject): Promise<void> {
   await db.put('trips', { ...trip, updatedAtMs: Date.now() });
 }
 
+/**
+ * Atomically persist a TripProject together with all of its photo blobs in a
+ * single IndexedDB readwrite transaction so failed or cancelled imports never
+ * leave orphaned photo blobs behind.
+ */
+export async function saveTripWithAssets(
+  trip: TripProject,
+  assets: StoredAssetRecord[]
+): Promise<void> {
+  const db = await getDb();
+  const tx = db.transaction(['trips', 'assets'], 'readwrite');
+  await tx.objectStore('trips').put({ ...trip, updatedAtMs: Date.now() });
+  const assetStore = tx.objectStore('assets');
+  for (const record of assets) {
+    await assetStore.put(record);
+  }
+  await tx.done;
+}
+
 export async function getTrip(tripId: string): Promise<TripProject | undefined> {
   const db = await getDb();
   return db.get('trips', tripId);
