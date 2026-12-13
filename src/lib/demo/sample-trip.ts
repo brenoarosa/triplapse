@@ -121,8 +121,14 @@ export const DEMO_TRIPS: DemoTripSummary[] = [
   },
 ];
 
+const BASE_PATH = (process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/+$/, '');
+
+export function getDemoPhotoUrl(slug: DemoTripSlug, filename: string): string {
+  return `${BASE_PATH}/demo-trips/${slug}/${encodeURIComponent(filename)}`;
+}
+
 export function getDemoCoverUrl(trip: DemoTripSummary): string {
-  return `/api/demo/trips/${trip.slug}/photos/${encodeURIComponent(trip.coverFilename)}`;
+  return getDemoPhotoUrl(trip.slug, trip.coverFilename);
 }
 
 /**
@@ -141,9 +147,7 @@ export async function createDemoTrip(
   for (let i = 0; i < spec.filenames.length; i++) {
     const filename = spec.filenames[i];
     onStatus?.(`Loading ${spec.title} photos (${i + 1}/${spec.filenames.length})…`);
-    const res = await fetch(
-      `/api/demo/trips/${spec.slug}/photos/${encodeURIComponent(filename)}`
-    );
+    const res = await fetch(getDemoPhotoUrl(spec.slug, filename));
     if (!res.ok) continue;
     const rawBlob = await res.blob();
 

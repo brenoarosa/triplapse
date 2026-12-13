@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "sync:demos": "node scripts/sync-demo-assets.mjs",
+    "predev": "npm run sync:demos",
     "dev": "next dev",
+    "prebuild": "npm run sync:demos",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

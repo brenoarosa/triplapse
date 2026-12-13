@@ -258,7 +258,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
       await saveTrip(project);
       onTripCreated?.();
-      router.push(`/studio/${project.id}`);
+      router.push(`/studio?id=${encodeURIComponent(project.id)}`);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -277,7 +277,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     try {
       const demo = await createDemoTrip(slug, (msg) => setBusyMessage(msg));
       onTripCreated?.();
-      router.push(`/studio/${demo.id}`);
+      router.push(`/studio?id=${encodeURIComponent(demo.id)}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to load sample trip.');
       setBusyMessage(null);
@@ -292,7 +292,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     try {
       const restored = await importTripBackupZip(file);
       onTripCreated?.();
-      router.push(`/studio/${restored.id}`);
+      router.push(`/studio?id=${encodeURIComponent(restored.id)}`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to open saved trip.');
       setBusyMessage(null);

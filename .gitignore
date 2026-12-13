@@ -23,3 +23,4 @@ mock-data/photos-no-gps/
 mock-data/*.zip
 mock-data/trips/*/photos-no-gps/
 mock-data/trips/*/*.zip
+public/demo-trips/

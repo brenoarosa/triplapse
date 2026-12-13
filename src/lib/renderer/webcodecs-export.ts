@@ -314,7 +314,6 @@ function collectDocumentFontsForWorker(): WorkerFontDescriptor[] {
   if (typeof document === 'undefined' || typeof window === 'undefined') return [];
   const results: WorkerFontDescriptor[] = [];
   const seen = new Set<string>();
-  const origin = window.location.origin;
 
   const mapAlias = (rawFamily: string): string | null => {
     const clean = rawFamily.replace(/^['"]|['"]$/g, '');
@@ -340,10 +339,11 @@ function collectDocumentFontsForWorker(): WorkerFontDescriptor[] {
       const alias = mapAlias(rawFamily);
       if (!alias || !rawSrc) continue;
 
-      // Resolve relative Next.js static font URLs to absolute origin URLs for the Web Worker
+      // Resolve relative Next.js static font URLs cleanly (works both at `/` and under `basePath`)
+      const baseUrl = sheet.href || window.location.href;
       const absSrc = rawSrc.replace(/url\((['"]?)([^)'"]+)\1\)/g, (_m, _q, relUrl: string) => {
         try {
-          return `url("${new URL(relUrl, origin).href}")`;
+          return `url("${new URL(relUrl, baseUrl).href}")`;
         } catch {
           return `url("${relUrl}")`;
         }

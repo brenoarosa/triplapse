@@ -98,7 +98,7 @@ export default function HomePage() {
                   key={trip.id}
                   className="group relative overflow-hidden rounded-2xl border border-border-subtle bg-surface transition hover:border-border-hover"
                 >
-                  <Link href={`/studio/${trip.id}`} className="block">
+                  <Link href={`/studio?id=${encodeURIComponent(trip.id)}`} className="block">
                     <div className="relative h-36 w-full overflow-hidden bg-surface-subtle">
                       {thumbUrls[trip.id] ? (
                         // eslint-disable-next-line @next/next/no-img-element

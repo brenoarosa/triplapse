@@ -2,8 +2,8 @@
 
 import { ArrowLeft, Check, Compass, Film, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { ExportModal } from '@/components/studio/ExportModal';
 import { PlaybackBar } from '@/components/studio/PlaybackBar';
 import { StageViewport } from '@/components/studio/StageViewport';
@@ -13,9 +13,18 @@ import type { LoadedBitmapMap } from '@/lib/renderer/collage-layouts';
 import { getAllTripAssets, getTrip } from '@/lib/storage/db';
 import { useStudioStore } from '@/store/studio-store';
 
-export default function StudioPage() {
-  const params = useParams<{ tripId: string }>();
-  const tripId = params?.tripId;
+function StudioLoadingScreen() {
+  return (
+    <div className="flex h-screen flex-col items-center justify-center gap-3 bg-page text-ink-secondary">
+      <Loader2 className="h-7 w-7 animate-spin text-accent-text" />
+      <p className="text-sm">Opening trip studio…</p>
+    </div>
+  );
+}
+
+function StudioContent() {
+  const searchParams = useSearchParams();
+  const tripId = searchParams.get('id');
 
   const project = useStudioStore((s) => s.project);
   const saveStatus = useStudioStore((s) => s.saveStatus);
@@ -29,16 +38,22 @@ export default function StudioPage() {
   const [exportOpen, setExportOpen] = useState(false);
 
   useEffect(() => {
-    if (!tripId) return;
+    if (!tripId) {
+      setNotFound(true);
+      setProject(null);
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
     const createdBitmaps: ImageBitmap[] = [];
     const createdUrls: string[] = [];
 
-    async function load() {
+    async function load(id: string) {
       setLoading(true);
       setNotFound(false);
       try {
-        const trip = await getTrip(tripId);
+        const trip = await getTrip(id);
         if (cancelled) return;
         if (!trip) {
           setNotFound(true);
@@ -74,7 +89,7 @@ export default function StudioPage() {
       }
     }
 
-    load();
+    load(tripId);
 
     return () => {
       cancelled = true;
@@ -84,12 +99,7 @@ export default function StudioPage() {
   }, [tripId, setProject]);
 
   if (loading) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-3 bg-page text-ink-secondary">
-        <Loader2 className="h-7 w-7 animate-spin text-accent-text" />
-        <p className="text-sm">Opening trip studio…</p>
-      </div>
-    );
+    return <StudioLoadingScreen />;
   }
 
   if (notFound || !project) {
@@ -176,5 +186,13 @@ export default function StudioPage() {
         onClose={() => setExportOpen(false)}
       />
     </div>
+  );
+}
+
+export default function StudioPage() {
+  return (
+    <Suspense fallback={<StudioLoadingScreen />}>
+      <StudioContent />
+    </Suspense>
   );
 }
