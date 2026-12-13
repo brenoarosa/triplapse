@@ -106,7 +106,7 @@ triplapse/
 │   │   └── studio-store.ts              # Zustand studio store with 450ms debounced IndexedDB auto-save
 │   └── components/
 │       ├── common/
-│       │   ├── LanguageSwitcher.tsx     # Compact EN / PT-BR / ES / FR selector persisted to localStorage
+│       │   ├── LanguageSwitcher.tsx     # Compact inline-SVG flag button + EN / PT-BR / ES / FR dropdown (localStorage)
 │       │   └── PlaceSearchInput.tsx     # Debounced Photon + offline place autocomplete
 │       ├── i18n/
 │       │   └── I18nProvider.tsx         # Client browser-locale detection context + <html lang>/title sync
