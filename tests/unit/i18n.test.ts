@@ -69,6 +69,42 @@ describe('i18n — Browser Locale Detection & Translations', () => {
       expect(m.importWizard.placeSearchPlaceholder.length).toBeLessThanOrEqual(32);
       expect(m.home.tripCardStats(4, 13, '1,240')).toContain('1,240 km');
       expect(m.home.tripCardStats(4, 13, '770', 'mi')).toContain('770 mi');
+      expect(m.home.tripCardStats(4, 13, '771 mi', 'mi')).toContain('771 mi');
+      expect(m.home.tripCardStats(4, 13, '771 mi', 'mi')).not.toContain('mi mi');
+    }
+  });
+
+  it('maintains recursive key & value-type parity across EN, PT-BR, ES, and FR locales including M3 keys', () => {
+    function collectShape(obj: Record<string, unknown>, prefix = ''): Record<string, string> {
+      const out: Record<string, string> = {};
+      for (const key of Object.keys(obj).sort()) {
+        const val = obj[key];
+        const path = prefix ? `${prefix}.${key}` : key;
+        if (val && typeof val === 'object' && !Array.isArray(val)) {
+          Object.assign(out, collectShape(val as Record<string, unknown>, path));
+        } else {
+          out[path] = typeof val;
+        }
+      }
+      return out;
+    }
+
+    const baseShape = collectShape(getMessages('en') as unknown as Record<string, unknown>);
+    for (const locale of SUPPORTED_LOCALES) {
+      const m = getMessages(locale);
+      const shape = collectShape(m as unknown as Record<string, unknown>);
+      expect(shape).toEqual(baseShape);
+
+      expect(m.home.deleteConfirmTitle('Tokyo Trip')).toContain('Tokyo Trip');
+      expect(m.studio.undoTitle.length).toBeGreaterThan(2);
+      expect(m.studio.redoTitle.length).toBeGreaterThan(2);
+      expect(m.studio.tabStops(4)).toContain('4');
+      expect(m.stopSidebar.featuredLimitWarning.length).toBeGreaterThan(10);
+      expect(m.stopSidebar.featuredOrderLabel.length).toBeGreaterThan(3);
+      expect(m.stopSidebar.unplacedSelectStopFirst.length).toBeGreaterThan(10);
+      expect(m.stage.cancelPinPicking.length).toBeGreaterThan(2);
+      expect(m.exportModal.phase1Preparing.length).toBeGreaterThan(5);
+      expect(m.exportModal.technicalDetailsShow.length).toBeGreaterThan(3);
     }
   });
 

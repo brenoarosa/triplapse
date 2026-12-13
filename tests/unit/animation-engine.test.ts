@@ -106,13 +106,46 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     expect(schedule.totalDurationMs).toBe(schedule.segments[schedule.segments.length - 1].endMs);
   });
 
-  it('honors fixed 15s / 30s / 60s duration presets', () => {
+  it('honors fixed 15s / 30s / 60s duration presets with exact millisecond totals', () => {
     const project = makeSampleProject();
     for (const preset of [15, 30, 60] as const) {
       project.settings.durationPreset = preset;
       const schedule = buildRenderSchedule(project);
-      expect(Math.abs(schedule.totalDurationMs - preset * 1000)).toBeLessThan(100);
+      expect(schedule.totalDurationMs).toBe(preset * 1000);
+      expect(schedule.segments[schedule.segments.length - 1].endMs).toBe(preset * 1000);
     }
+
+    // Multi-stop constrained minimum duration (10 stops under 15s preset)
+    const manyStops = makeSampleProject();
+    manyStops.settings.durationPreset = 15;
+    manyStops.stops = Array.from({ length: 10 }, (_, idx) => ({
+      ...manyStops.stops[0],
+      id: `stop-${idx}`,
+      order: idx,
+      name: `City ${idx}`,
+      center: { lat: 35 + idx * 0.2, lng: 135 + idx * 0.2 },
+    }));
+    manyStops.legs = Array.from({ length: 9 }, (_, idx) => ({
+      ...manyStops.legs[0],
+      id: `leg-${idx}`,
+      fromStopId: `stop-${idx}`,
+      toStopId: `stop-${idx + 1}`,
+    }));
+    const tightSchedule = buildRenderSchedule(manyStops);
+    expect(tightSchedule.totalDurationMs).toBe(15_000);
+    for (const seg of tightSchedule.segments) {
+      expect(seg.endMs).toBeGreaterThan(seg.startMs);
+    }
+
+    // Equal min/base stop holds (baseAboveMin === 0) under 30s preset
+    const equalMinProject = makeSampleProject();
+    equalMinProject.settings.durationPreset = 30;
+    equalMinProject.stops = equalMinProject.stops.map((s) => ({
+      ...s,
+      holdDurationMs: 500,
+    }));
+    const equalSchedule = buildRenderSchedule(equalMinProject);
+    expect(equalSchedule.totalDurationMs).toBe(30_000);
   });
 
   it('produces continuous, finite camera and progress states across 30fps samples', () => {
@@ -397,5 +430,273 @@ describe('Deterministic Animation Scheduler & FrameState', () => {
     expect(projected.stopPoints.every((pt) => pt !== null && Number.isFinite(pt.x))).toBe(true);
     expect(projected.transportPoint).toBeDefined();
     expect(Number.isFinite(projected.transportPoint!.x)).toBe(true);
+  });
+
+  it('exposes mid-leg transit context on FrameState only during leg segments', () => {
+    const project = makeSampleProject();
+    const schedule = buildRenderSchedule(project);
+
+    const introSeg = schedule.segments.find((s) => s.type === 'intro')!;
+    const stopSeg = schedule.segments.find((s) => s.type === 'stop')!;
+    const legSeg = schedule.segments.find((s) => s.type === 'leg')!;
+    const outroSeg = schedule.segments.find((s) => s.type === 'outro')!;
+
+    const introFrame = computeFrameState(project, schedule, (introSeg.startMs + introSeg.endMs) / 2);
+    const stopFrame = computeFrameState(project, schedule, (stopSeg.startMs + stopSeg.endMs) / 2);
+    const legFrame = computeFrameState(project, schedule, (legSeg.startMs + legSeg.endMs) / 2);
+    const outroFrame = computeFrameState(project, schedule, (outroSeg.startMs + outroSeg.endMs) / 2);
+
+    expect(legFrame.segmentType).toBe('leg');
+    expect(legFrame.activeStopIndex).toBe(0);
+    expect(legFrame.fromStopName).toBe('Tokyo');
+    expect(legFrame.toStopName).toBe('Kyoto');
+    expect(legFrame.activeLegLabel).toBe('Tokyo → Kyoto');
+
+    for (const nonLeg of [introFrame, stopFrame, outroFrame]) {
+      expect(nonLeg.activeLegLabel).toBeUndefined();
+      expect(nonLeg.fromStopName).toBeUndefined();
+      expect(nonLeg.toStopName).toBeUndefined();
+    }
+  });
+
+  it('preserves canonical calendar dates without ±1 day hemisphere shifts in Eastern and Western timezones', () => {
+    const project = makeSampleProject();
+    // Simulate legacy longitude-shifted startMs/endMs paired with canonical startDateIso/endDateIso
+    // Patagonia (-03:00): Mar 13 .. Mar 15; Kyoto (+09:00): Mar 18 .. Mar 20
+    project.stops = [
+      {
+        ...project.stops[0],
+        id: 'patagonia',
+        name: 'Bariloche',
+        region: 'Argentina',
+        center: { lat: -41.1335, lng: -71.3103 },
+        startDateIso: '2025-03-13',
+        endDateIso: '2025-03-15',
+        startMs: Date.parse('2025-03-13T03:00:00Z'),
+        endMs: Date.parse('2025-03-16T02:59:59Z'), // +1 day UTC if raw endMs used
+      },
+      {
+        ...project.stops[1],
+        id: 'kyoto',
+        name: 'Kyoto',
+        region: 'Japan',
+        center: { lat: 35.0116, lng: 135.7681 },
+        startDateIso: '2025-03-18',
+        endDateIso: '2025-03-20',
+        startMs: Date.parse('2025-03-17T15:00:00Z'), // -1 day UTC if raw startMs used
+        endMs: Date.parse('2025-03-19T15:00:00Z'), // -1 day UTC if raw endMs used
+      },
+    ];
+    project.legs[0] = {
+      ...project.legs[0],
+      fromStopId: 'patagonia',
+      toStopId: 'kyoto',
+    };
+
+    const schedule = buildRenderSchedule(project);
+    const introSeg = schedule.segments.find((s) => s.type === 'intro')!;
+    const stopSegs = schedule.segments.filter((s) => s.type === 'stop');
+    const outroSeg = schedule.segments.find((s) => s.type === 'outro')!;
+
+    const introFrame = computeFrameState(project, schedule, introSeg.startMs + 50, 'en');
+    const patagoniaFrame = computeFrameState(
+      project,
+      schedule,
+      (stopSegs[0].startMs + stopSegs[0].endMs) / 2,
+      'en'
+    );
+    const kyotoFrame = computeFrameState(
+      project,
+      schedule,
+      (stopSegs[1].startMs + stopSegs[1].endMs) / 2,
+      'en'
+    );
+    const outroFrame = computeFrameState(project, schedule, outroSeg.endMs, 'en');
+
+    expect(new Date(introFrame.currentDateMs).toISOString().slice(0, 10)).toBe('2025-03-13');
+    expect(patagoniaFrame.activeCollage?.dateLabel).toBe('Mar 13 – Mar 15');
+    expect(kyotoFrame.activeCollage?.dateLabel).toBe('Mar 18 – Mar 20');
+    expect(new Date(kyotoFrame.currentDateMs).toISOString().slice(0, 10)).toBe('2025-03-19');
+    expect(new Date(outroFrame.currentDateMs).toISOString().slice(0, 10)).toBe('2025-03-20');
+    // Mar 13 through Mar 20 inclusive = 8 days (not 7 days!)
+    expect(outroFrame.outroState?.stats.days).toBe(8);
+  });
+
+  it('guards NaN rawTimeMs and 0-stop NaN createdAtMs in computeFrameState', () => {
+    const project = makeSampleProject();
+    const schedule = buildRenderSchedule(project);
+
+    const nanTimeState = computeFrameState(project, schedule, Number.NaN);
+    expect(nanTimeState.timeMs).toBe(0);
+    expect(nanTimeState.overallProgress).toBe(0);
+    expect(Number.isFinite(nanTimeState.currentDateMs)).toBe(true);
+    expect(Number.isFinite(nanTimeState.camera.center[0])).toBe(true);
+    expect(Number.isFinite(nanTimeState.camera.center[1])).toBe(true);
+    expect(Number.isFinite(nanTimeState.camera.zoom)).toBe(true);
+    expect(Number.isFinite(nanTimeState.camera.pitch)).toBe(true);
+    expect(Number.isFinite(nanTimeState.camera.bearing)).toBe(true);
+
+    // 0-stop project with NaN createdAtMs and NaN rawTimeMs
+    const emptyProject: TripProject = {
+      ...project,
+      createdAtMs: Number.NaN,
+      stops: [],
+      legs: [],
+      photos: [],
+    };
+    const emptySchedule = buildRenderSchedule(emptyProject);
+    const emptyState = computeFrameState(emptyProject, emptySchedule, Number.NaN);
+    expect(emptyState.timeMs).toBe(0);
+    expect(emptyState.overallProgress).toBe(0);
+    expect(Number.isFinite(emptyState.currentDateMs)).toBe(true);
+    expect(Number.isFinite(emptyState.camera.center[0])).toBe(true);
+    expect(Number.isFinite(emptyState.camera.center[1])).toBe(true);
+    expect(Number.isFinite(emptyState.camera.zoom)).toBe(true);
+  });
+
+  it('proportionally scales 35-stop auto preset trips to 75_000ms without starving outro or stops to 1ms', () => {
+    const base = makeSampleProject();
+    const stops = Array.from({ length: 35 }, (_, idx) => ({
+      ...base.stops[0],
+      id: `stop-${idx}`,
+      order: idx,
+      name: `Stop ${idx}`,
+      center: { lat: 35 + idx * 0.1, lng: 135 + idx * 0.1 },
+      featuredPhotoIds: ['p1'],
+      allPhotoIds: ['p1'],
+    }));
+    const legs = Array.from({ length: 34 }, (_, idx) => ({
+      ...base.legs[0],
+      id: `leg-${idx}`,
+      fromStopId: `stop-${idx}`,
+      toStopId: `stop-${idx + 1}`,
+    }));
+    const longProject: TripProject = {
+      ...base,
+      stops,
+      legs,
+      settings: {
+        ...base.settings,
+        durationPreset: 'auto',
+        showIntro: true,
+        showOutroStats: true,
+      },
+    };
+
+    const schedule = buildRenderSchedule(longProject);
+    expect(schedule.totalDurationMs).toBe(75_000);
+    expect(schedule.segments[schedule.segments.length - 1].endMs).toBe(75_000);
+
+    const durations = schedule.segments.map((s) => s.endMs - s.startMs);
+    const minSegDur = Math.min(...durations);
+    // Proportional shrink (~0.874x of 900ms leg min = ~787ms), never crushed to 1ms
+    expect(minSegDur).toBeGreaterThan(500);
+
+    const outroSeg = schedule.segments.find((s) => s.type === 'outro');
+    expect(outroSeg).toBeDefined();
+    expect(outroSeg!.endMs - outroSeg!.startMs).toBeGreaterThan(1000);
+  });
+
+  it('guards non-finite leg.distanceKm in buildRenderSchedule and computeFrameState', () => {
+    const project = makeSampleProject();
+    project.legs[0] = {
+      ...project.legs[0],
+      distanceKm: Number.NaN,
+    };
+
+    const schedule = buildRenderSchedule(project);
+    expect(Number.isFinite(schedule.totalDurationMs)).toBe(true);
+    expect(schedule.totalDurationMs).toBeGreaterThanOrEqual(10_000);
+    for (const seg of schedule.segments) {
+      expect(Number.isFinite(seg.startMs)).toBe(true);
+      expect(Number.isFinite(seg.endMs)).toBe(true);
+      expect(seg.endMs).toBeGreaterThan(seg.startMs);
+    }
+
+    const legSeg = schedule.segments.find((s) => s.type === 'leg')!;
+    const legState = computeFrameState(project, schedule, (legSeg.startMs + legSeg.endMs) / 2);
+    expect(Number.isFinite(legState.camera.zoom)).toBe(true);
+    expect(Number.isFinite(legState.camera.center[0])).toBe(true);
+    expect(Number.isFinite(legState.camera.center[1])).toBe(true);
+
+    const outroState = computeFrameState(project, schedule, schedule.totalDurationMs);
+    expect(Number.isFinite(outroState.outroState?.stats.totalKm)).toBe(true);
+    expect(outroState.outroState?.stats.totalKm).toBe(0);
+  });
+
+  it('clamps negative leg.distanceKm in computeTripStats so outro totalKm is never negative', () => {
+    const project = makeSampleProject();
+    project.legs[0] = {
+      ...project.legs[0],
+      distanceKm: -180,
+    };
+
+    const schedule = buildRenderSchedule(project);
+    const outroState = computeFrameState(project, schedule, schedule.totalDurationMs);
+    expect(outroState.outroState?.stats.totalKm).toBe(0);
+
+    // Mixed positive, negative, and NaN leg distances clamp per-leg before summing
+    const mixedProject = makeSampleProject();
+    mixedProject.stops.push({
+      ...mixedProject.stops[1],
+      id: 'stop-3',
+      order: 2,
+      name: 'Osaka',
+      center: { lat: 34.6937, lng: 135.5023 },
+    });
+    mixedProject.legs = [
+      { ...mixedProject.legs[0], id: 'leg-pos', distanceKm: 240 },
+      {
+        ...mixedProject.legs[0],
+        id: 'leg-neg',
+        fromStopId: 'stop-2',
+        toStopId: 'stop-3',
+        distanceKm: -50,
+      },
+      {
+        ...mixedProject.legs[0],
+        id: 'leg-nan',
+        fromStopId: 'stop-2',
+        toStopId: 'stop-3',
+        distanceKm: Number.NaN,
+      },
+    ];
+    const mixedSchedule = buildRenderSchedule(mixedProject);
+    const mixedOutro = computeFrameState(mixedProject, mixedSchedule, mixedSchedule.totalDurationMs);
+    expect(mixedOutro.outroState?.stats.totalKm).toBe(240);
+  });
+
+  it('normalizes short 2-stop 0-photo auto trips without intro/outro to exact 10_000ms without 9999ms rounding', () => {
+    const base = makeSampleProject();
+    const shortProject: TripProject = {
+      ...base,
+      photos: [],
+      stops: base.stops.map((s) => ({
+        ...s,
+        allPhotoIds: [],
+        featuredPhotoIds: [],
+      })),
+      legs: [
+        {
+          ...base.legs[0],
+          // Triggers naturalTotalMs = 4341ms where unnormalized Math.round sums to 9999ms
+          distanceKm: 24.92,
+        },
+      ],
+      settings: {
+        ...base.settings,
+        durationPreset: 'auto',
+        showIntro: false,
+        showOutroStats: false,
+      },
+    };
+
+    const schedule = buildRenderSchedule(shortProject);
+    expect(schedule.totalDurationMs).toBeGreaterThanOrEqual(10_000);
+    expect(schedule.totalDurationMs).toBe(10_000);
+    expect(schedule.segments[schedule.segments.length - 1].endMs).toBe(10_000);
+    for (let i = 1; i < schedule.segments.length; i++) {
+      expect(schedule.segments[i].startMs).toBe(schedule.segments[i - 1].endMs);
+    }
   });
 });
