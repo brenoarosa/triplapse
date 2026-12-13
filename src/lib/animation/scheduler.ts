@@ -1,6 +1,13 @@
 import type { CueSegment, RenderSchedule } from '@/types/render';
 import type { TripProject } from '@/types/trip';
 
+const MIN_HOLD_DURATION_MS = 500;
+const MAX_HOLD_DURATION_MS = 15_000;
+
+function normalizeDurationPreset(preset: unknown): 'auto' | 15 | 30 | 60 {
+  return preset === 15 || preset === 30 || preset === 60 ? preset : 'auto';
+}
+
 /**
  * Compute deterministic segment timing across Intro, Stops, Travel Legs, and Outro.
  * Honors Auto duration or fixed 15s / 30s / 60s presets cleanly.
@@ -34,7 +41,12 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
     const stop = stops[i];
     const hasPhotos = stop.featuredPhotoIds.length > 0;
     // Photo-free stops (home departure, return, or layover) get a crisp 1.15s camera beat
-    const baseStopMs = stop.holdDurationMs ?? (hasPhotos ? 3200 : 1150);
+    const rawHold = stop.holdDurationMs;
+    const boundedHold =
+      typeof rawHold === 'number' && Number.isFinite(rawHold)
+        ? Math.max(MIN_HOLD_DURATION_MS, Math.min(MAX_HOLD_DURATION_MS, Math.round(rawHold)))
+        : undefined;
+    const baseStopMs = boundedHold ?? (hasPhotos ? 3200 : 1150);
     const minStopMs = hasPhotos ? 1500 : 650;
     drafts.push({
       type: 'stop',
@@ -63,11 +75,12 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
     drafts.push({ type: 'outro', baseMs: 2800, minMs: 1600 });
   }
 
+  const durationPreset = normalizeDurationPreset(settings.durationPreset);
   const naturalTotalMs = drafts.reduce((sum, d) => sum + d.baseMs, 0);
   const targetTotalMs =
-    settings.durationPreset === 'auto'
+    durationPreset === 'auto'
       ? Math.max(10_000, Math.min(75_000, naturalTotalMs))
-      : settings.durationPreset * 1000;
+      : durationPreset * 1000;
 
   const scale = naturalTotalMs > 0 ? targetTotalMs / naturalTotalMs : 1;
 
@@ -76,7 +89,7 @@ export function buildRenderSchedule(project: TripProject): RenderSchedule {
   const scaledTotal = durations.reduce((a, b) => a + b, 0);
 
   // If fixed preset is requested and we have slack above minimums, normalize cleanly to exact target
-  if (settings.durationPreset !== 'auto' && Math.abs(scaledTotal - targetTotalMs) > 50 && scaledTotal > 0) {
+  if (durationPreset !== 'auto' && Math.abs(scaledTotal - targetTotalMs) > 50 && scaledTotal > 0) {
     const minTotal = drafts.reduce((a, b) => a + b.minMs, 0);
     if (targetTotalMs >= minTotal) {
       const remainingTarget = targetTotalMs - minTotal;

@@ -8,7 +8,7 @@ import {
   getMessages,
   type Locale,
 } from '@/lib/i18n';
-import { MAP_THEMES, type MapThemePalette } from '@/lib/map/styles';
+import { getMapThemePalette, type MapThemePalette } from '@/lib/map/styles';
 import type { FrameState } from '@/types/render';
 import type { GeoPoint, TransportMode, TripProject } from '@/types/trip';
 import {
@@ -657,7 +657,7 @@ export function drawFrameOverlay(
   }
 
   const locale = options?.locale ?? DEFAULT_LOCALE;
-  const palette = MAP_THEMES[project.settings.mapTheme];
+  const palette = getMapThemePalette(project.settings.mapTheme);
   const s = computeOverlayScale(width, height);
   const projected =
     mapOrProjected === null

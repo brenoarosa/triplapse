@@ -77,6 +77,18 @@ export const MAP_THEMES: Record<MapThemeId, MapThemePalette> = {
   },
 };
 
+export function isMapThemeId(value: unknown): value is MapThemeId {
+  return typeof value === 'string' && Object.hasOwn(MAP_THEMES, value);
+}
+
+/**
+ * Safely resolve a MapThemePalette with an own-property check so malformed or
+ * prototype-key theme names (e.g. "constructor") never crash rendering.
+ */
+export function getMapThemePalette(themeId: unknown): MapThemePalette {
+  return isMapThemeId(themeId) ? MAP_THEMES[themeId] : MAP_THEMES['clean-light'];
+}
+
 const OPENFREEMAP_POSITRON_URL = 'https://tiles.openfreemap.org/styles/positron';
 const OPENFREEMAP_BRIGHT_URL = 'https://tiles.openfreemap.org/styles/bright';
 
@@ -212,8 +224,9 @@ async function fetchStyleJson(url: string): Promise<StyleSpecification> {
  * Uses zero paid API keys and works with CORS-clean OpenStreetMap vector tiles.
  */
 export async function loadThemedMapStyle(themeId: MapThemeId): Promise<StyleSpecification> {
+  const safeTheme: MapThemeId = isMapThemeId(themeId) ? themeId : 'clean-light';
   try {
-    if (themeId === 'clean-light') {
+    if (safeTheme === 'clean-light') {
       if (!cachedBrightStyle) {
         cachedBrightStyle = await fetchStyleJson(OPENFREEMAP_BRIGHT_URL);
       }
@@ -224,10 +237,10 @@ export async function loadThemedMapStyle(themeId: MapThemeId): Promise<StyleSpec
       cachedPositronStyle = await fetchStyleJson(OPENFREEMAP_POSITRON_URL);
     }
 
-    return themeId === 'dark-modern'
+    return safeTheme === 'dark-modern'
       ? recolorStyleForDark(cachedPositronStyle)
       : recolorStyleForVintage(cachedPositronStyle);
   } catch {
-    return buildFallbackOfflineStyle(themeId);
+    return buildFallbackOfflineStyle(safeTheme);
   }
 }
