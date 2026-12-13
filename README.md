@@ -4,7 +4,7 @@
 
 Triplapse is a privacy-first web application that transforms travel photos and simple stop itineraries into smooth short-form videos (9:16 vertical for Instagram Reels, TikTok, YouTube Shorts, and WhatsApp, plus 1:1 square and 16:9 widescreen). It animates a tilted 3D vector map along curved travel routes, tracks dates on a live progress HUD, pops up curated photo-collage cards at each stop, and finishes with a zoomed-out summary of your entire journey — rendered 100% locally in your browser to crisp H.264 `.mp4`.
 
-> **Project Status:** **Core v1 implemented & verified** (Photos + Manual Stops & Location Studio, Option 2 zero-blank-frame renderer, 30/60 fps export, curved routes, photo-free waypoints, and 4 built-in mock trips). Phase 6 (Google Photos Picker OAuth integration) is intentionally deferred until core workflows are finalized. See [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) for the complete technical specification.
+> **Project Status:** **Core v1 + Phase A (Trust & Correctness Sprint) implemented & verified** (responsive mobile/tablet/desktop Studio, 50-entry Undo/Redo + Home delete safety, canonical hemisphere-safe calendar dates, multilingual itinerary parsing & city/proximity geocoding, Reels safe zones, `km`/`mi` parity, collapsed export telemetry, and 65 unit tests). Phase 6 (Google Photos Picker OAuth integration) remains intentionally deferred. See [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) for the complete technical specification.
 
 ---
 
@@ -17,7 +17,7 @@ Triplapse is a privacy-first web application that transforms travel photos and s
 5. [System Architecture](#system-architecture)
 6. [Data Size, Performance & Privacy Profile](#data-size-performance--privacy-profile)
 7. [Tech Stack](#tech-stack)
-8. [Scope: Implemented v1 vs. Next / v2+](#scope-implemented-v1-vs-next--v2)
+8. [Scope: Implemented v1 + Phase A vs. Next / v2+](#scope-implemented-v1--phase-a-vs-next--v2)
 
 ---
 
@@ -41,7 +41,7 @@ Open `http://localhost:3000` and click any of the **4 Instant Example Trips** (`
 ### Useful Scripts
 
 ```bash
-npm test                                       # Run Vitest unit suite (all 4 trips, 37 EXIF photos, clustering, animation math)
+npm test                                       # Run Vitest unit & regression suite (7 suites, 65 tests across mock trips, dates, geocoder, overlay, store, i18n, security)
 npm run typecheck                              # Strict TypeScript check (tsc --noEmit)
 npm run sync:demos                             # Sync canonical EXIF JPEGs from mock-data/ into public/demo-trips/
 npm run build                                  # Build 100% static export into out/ (auto-syncs demo photos)
@@ -66,22 +66,22 @@ Creating a polished travel recap video usually takes hours of manual keyframing 
 1. **Simple, Zero-Friction Import (Photos + Manual Stops)**
    - **4 Built-in Example Trips:** Launch Japan, Italy, Patagonia, or Rio de Janeiro straight into the Studio in one click (running the real EXIF extraction + adaptive stop clustering pipeline).
    - **Local Photos, Album ZIP & Takeout ZIP Upload:** Drag-and-drop local JPEGs/PNGs/WebPs/HEICs, a Google Photos web *"Download all"* album `.zip` (embedded EXIF GPS + timestamps), or a Google Takeout `.zip` (automatically pairs `.supplemental-metadata.json` / `.json` sidecars).
-   - **Manual Stops & Quick Itinerary Builder:** Search and add cities/landmarks with dates, or paste a plain-text itinerary (e.g., `"Oct 10-12 Tokyo\nOct 13-14 Hakone (train)..."`) — photos without GPS are bucketed by destination local calendar day, and any remaining photos without EXIF land in the Studio's **Unplaced Photos** tray for one-click assignment.
-   - **Portable Project Backups:** Save and restore complete projects (metadata + downscaled photos) as `.triplapse.zip` from the Studio and the Home screen's Saved Trips / Backup Restore section.
+   - **Manual Stops & Quick Itinerary Builder:** Search and add cities/landmarks with dates (showing region/country, canonical hemisphere-safe calendar dates, and `Start ≤ End` date clamping), or paste a multilingual plain-text itinerary (`EN`/`PT-BR`/`ES`/`FR`/`DE`/`IT`, e.g., `"Oct 10-12 Tokyo\n12-13 Out Ushuaia (voo)"`) resolved with city-level filtering and neighbor proximity bias — photos without GPS are bucketed by destination local calendar day, and any remaining photos without EXIF land in the Studio's **Unplaced Photos** tray for one-click assignment.
+   - **Portable Project Backups:** Save and restore complete projects (metadata + downscaled photos, NFD-normalized `.triplapse.zip` filenames) from the Studio and the Home screen's Saved Trips / Backup Restore section (with confirmation & inline error handling when deleting saved trips).
 
 2. **Instant Smart Auto-Generation**
-   - Adaptive spatio-temporal clustering groups geotagged photos into clean chronological **Stops** (from 18 km city-level clustering on international trips down to 0.6–1.8 km neighborhood clustering on single-city weekend trips) with reverse-geocoded place names.
-   - Connects stops with gracefully curved geodesic routes (opposing arcs for round-trip return legs) and distance-inferred transport modes (✈️ flight, 🚆 train, 🚗 car, ⛴️ ferry, 🚌 bus, 🚶 walk) that can be overridden per leg.
+   - Adaptive spatio-temporal clustering groups geotagged photos into clean chronological **Stops** (from 18 km city-level clustering on international trips down to 0.6–1.8 km neighborhood clustering on single-city weekend trips) with city/locality-preferring reverse-geocoded place names.
+   - Connects stops with gracefully curved geodesic routes (opposing arcs for round-trip return legs) and distance-inferred transport modes (✈️ flight, 🚆 train, 🚗 car, ⛴️ ferry, 🚌 distinct bus icon, 🚶 walk) that can be overridden per leg.
    - Deduplicates rapid burst shots (`< 15s` apart) and curates **2–4 evenly spaced photos per stop** into styled collage popups.
 
 3. **Lightweight Stop-by-Stop Studio**
-   - Live interactive 3D map + Canvas2D preview player with scrubbing, stop tick markers, and optional **Reels/TikTok Safe-Zone guides**.
-   - Left **Itinerary Stops** panel: rename stops/regions, edit dates, pick **0–4 collage photos**, switch between 4 collage styles (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**), **freely add photo-free waypoint stops** at **Start**, **After #N**, **End**, or **Round-trip** (ideal for Home departure/return flights or layovers), reorder or delete stops, reposition map pins directly on the map, click-assign unplaced no-EXIF photos to any stop, and override transport modes between stops.
-   - Right **Style & Format** panel: switch aspect ratio (**9:16**, **1:1**, **16:9**), map theme (**Clean Travel**, **Dark Neon**, **Warm Atlas**), target duration (**Auto / 15s / 30s / 60s**), intro/outro text, HUD toggles, and `km`/`mi` units.
+   - Single-tree responsive workspace across phones (`<md` stage + Stops/Style tabs), tablets (`md` 2-row grid), and desktops (`lg+` 3-column layout) with `ResizeObserver`-synchronized MapLibre + Canvas2D preview, scrubbing, stop tick markers, exact `15s` / `30s` / `60s` duration presets, mid-leg `Origin → Destination` HUD context, `0`-photo Outro accuracy, and **Reels/TikTok Safe-Zone guides** (with Top HUD, Outro card, and Film Strip captions clear of UI/sprockets).
+   - Left **Itinerary Stops** panel: rename stops/regions, edit canonical calendar dates, pick **0–4 collage photos** (explicit warning at the 4-photo cap) and reorder **Collage Order** (`moveFeaturedPhoto`), switch between 4 collage styles (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**), **freely add photo-free waypoint stops** at **Start**, **After #N**, **End**, or **Round-trip** (ideal for Home departure/return flights or layovers), reorder or delete stops with 50-entry **Undo/Redo** (`Cmd/Ctrl+Z`) and inline delete-undo banner, interactively pan/zoom while repositioning pins (**Move Pin**), click-assign accessible unplaced no-EXIF photos to any stop, and override transport modes between stops.
+   - Right **Style & Format** panel: switch aspect ratio (**9:16**, **1:1**, **16:9**), map theme (**Clean Travel**, **Dark Neon**, **Warm Atlas**), target duration (**Auto / 15s / 30s / 60s**), auto-synced or custom intro/outro text, HUD toggles, and `km`/`mi` units applied consistently across Home cards, `StopSidebar`, and Outro.
 
 4. **Multithreaded Frame-Verified In-Browser MP4 Export (Option 2 + Tier 1 Worker Pipeline)**
-   - **Phase 1 (Local Tile Caching):** Intercepts OpenFreeMap vector tiles, TileJSON, and font glyphs via a custom `tlcache://` MapLibre protocol backed by RAM + Browser Cache Storage (with automatic retries and `2–4` parallel MapLibre decode workers) and pre-caches every zoom transition along the camera path.
-   - **Phase 2 (2-Stage Pipelined Encoding):** Main thread captures single-paint tile-verified WebGL frames (`areTilesLoaded() && loaded()` + gated `16×16` blank-frame pixel guard on transition/audit frames) and projects lightweight screen geometry (`Float32Array`), transferring zero-copy `ImageBitmap`s to a dedicated **`frame-encoder.worker.ts`** that runs `OffscreenCanvas` 2D overlay compositing + WebCodecs H.264 `VideoEncoder` + `mp4-muxer` in parallel (**1080p HD / 720p Fast** at **30 fps or 60 fps**).
+   - **Phase 1 (Local Tile Caching):** Intercepts OpenFreeMap vector tiles, TileJSON, and font glyphs via a custom `tlcache://` MapLibre protocol backed by RAM + Browser Cache Storage (with automatic retries and `2–4` parallel MapLibre decode workers) and pre-caches every zoom transition along the camera path (`preparing` and `caching` both report Phase 1 cleanly).
+   - **Phase 2 (2-Stage Pipelined Encoding):** Main thread captures single-paint tile-verified WebGL frames (`areTilesLoaded() && loaded()` + gated `16×16` blank-frame pixel guard on transition/audit frames) and projects lightweight screen geometry (`Float32Array`), transferring zero-copy `ImageBitmap`s to a dedicated **`frame-encoder.worker.ts`** that runs `OffscreenCanvas` 2D overlay compositing + WebCodecs H.264 `VideoEncoder` + `mp4-muxer` in parallel (**1080p HD / 720p Fast** at **30 fps or 60 fps**), exporting NFD-normalized `.mp4` files with raw WebCodecs telemetry tucked cleanly behind a collapsed-by-default `"Technical details"` toggle.
 
 ---
 
@@ -116,17 +116,17 @@ Before building, we researched Google Photos, Google Maps Location History, nati
 
 | Area | Decision | Rationale |
 |---|---|---|
-| **Platform** | **Web App** (Next.js App Router, desktop-first responsive studio) | Instant desktop/iOS/Android reach, zero App/Play Store policy friction. |
+| **Platform** | **Web App** (Next.js App Router, single-tree responsive Studio across `<md` tabs, `md` 2-row grid, and `lg+` 3-column layout with `ResizeObserver` canvas sync) | Instant desktop/iOS/Android reach, zero App/Play Store policy friction, and usable portrait/phone editing without starving the map viewport. |
 | **Data Ingestion (v1 Core)** | **Local Photos / Album ZIP / Takeout ZIP + Manual Stops & Quick Itinerary Builder + 4 Built-in Demos** | Zero-friction local workflow with no `Timeline.json` export hurdles and no OAuth setup; Google Photos Picker API deferred to Phase 6. |
-| **Missing EXIF / Custom Stops** | **Unplaced Photos click-to-assign tray + freely addable photo-free waypoints (`Start`, `After #N`, `End`, `Round-trip`) + interactive map pin moving** | Handles WhatsApp/stripped photos and Home departure/return flights effortlessly inside the Studio. |
-| **Video Format & Layout** | **9:16 vertical default** (+ **1:1** and **16:9** toggles with aspect-aware overlay scaling); tilted 3D map fly-through, curved routes, live date HUD, photo-collage popups | Native Reels/TikTok/Shorts ergonomics plus clean square and widescreen export support. |
-| **Media & Choreography** | **Photos only (v1)**; adaptive spatio-temporal clustering; burst deduplication; **0–4 curated collage photos per stop** (4 layout styles); opposing curved return arcs; zoomed-out trip stats outro | Crisp deterministic Canvas2D compositing and punchy storytelling even from large albums. |
-| **Map + Overlay Split** | **MapLibre GL v5 (basemap vector tiles only via `tlcache://`) + Projected Canvas2D (curved routes, pins, collages, HUD)** | Eliminates GeoJSON worker stalls so `areTilesLoaded()` strictly verifies OpenFreeMap tiles with 0 blank frames. |
-| **Video Rendering** | **Two-Phase Local-Cache WebCodecs H.264 MP4** (`VideoEncoder` + `mp4-muxer`, 30/60 fps, in-viewport Live Render Monitor, strict tile gate + blank-frame pixel guard) | Zero GPU server bills, 100% local privacy, deterministic zero-blank-frame H.264 output. |
+| **Missing EXIF / Custom Stops** | **Accessible Unplaced Photos tray + freely addable photo-free waypoints (`Start`, `After #N`, `End`, `Round-trip`) + interactive pan/zoom pin moving + 50-entry Undo/Redo & delete confirmation** | Handles WhatsApp/stripped photos and Home departure/return flights effortlessly inside the Studio while protecting users from accidental deletes. |
+| **Video Format & Layout** | **9:16 vertical default** (+ **1:1** and **16:9** toggles with aspect-aware overlay scaling); tilted 3D map fly-through, curved routes, live `Origin → Destination` date HUD, Reels safe-zone & sprocket clearance, photo-collage popups | Native Reels/TikTok/Shorts ergonomics plus clean square and widescreen export support. |
+| **Media & Choreography** | **Photos only (v1)**; adaptive spatio-temporal clustering; burst deduplication; **0–4 curated & reorderable collage photos per stop** (4 layout styles); opposing curved return arcs; zoomed-out trip stats outro (`0`-photo safe) | Crisp deterministic Canvas2D compositing and punchy storytelling even from large albums. |
+| **Map + Overlay Split** | **MapLibre GL v5 (basemap vector tiles only via `tlcache://`) + Projected Canvas2D (curved routes, pins, collages, high-opacity HUD)** | Eliminates GeoJSON worker stalls so `areTilesLoaded()` strictly verifies OpenFreeMap tiles with 0 blank frames while keeping HUD cards legible over dense map labels. |
+| **Video Rendering** | **Two-Phase Local-Cache WebCodecs H.264 MP4** (`VideoEncoder` + `mp4-muxer`, 30/60 fps, in-viewport Live Render Monitor, strict tile gate + blank-frame pixel guard, collapsed technical details) | Zero GPU server bills, 100% local privacy, deterministic zero-blank-frame H.264 output with clean consumer-facing export progress. |
 | **Audio / Music** | **Silent video only (v1)** | Matches Reels/TikTok/Shorts workflows (adding trending native audio in-app) and keeps v1 export fast. |
 | **Map Engine & Tiles** | **MapLibre GL JS v5 + OpenFreeMap vector tiles** (**Clean Travel**, **Dark Neon**, **Warm Atlas**) | Free, zero API keys, lightweight vector tiles, CORS-clean, and video-export safe (`© OpenStreetMap`). |
-| **Accounts & Persistence** | **Local-first (`IndexedDB`) with zero login** + portable `.triplapse.zip` backup | Zero database/blob storage cost, strong privacy for personal travel photos. |
-| **Internationalization** | **Client-side i18n (`EN`, `PT-BR`, `ES`, `FR`)** auto-detected from browser language (`navigator.languages`) with manual `LanguageSwitcher` (`localStorage`) | Works seamlessly under 100% static GitHub Pages export and localizes UI copy, sample trips, quick-itinerary parsing, and rendered video HUD/cards (preview & worker MP4). |
+| **Accounts & Persistence** | **Local-first (`IndexedDB`) with zero login** + portable `.triplapse.zip` backup (`slugifyFilename` NFD-normalized `.zip`/`.mp4` names) | Zero database/blob storage cost, strong privacy for personal travel photos, and cross-OS ASCII-safe downloads. |
+| **Internationalization** | **Client-side i18n (`EN`, `PT-BR`, `ES`, `FR`)** auto-detected from browser language (`navigator.languages`) with manual `LanguageSwitcher` (`localStorage`), `EN/PT-BR/ES/FR/DE/IT` itinerary parsing, and `km`/`mi` unit formatting | Works seamlessly under 100% static GitHub Pages export and localizes UI copy, sample trips, multilingual itinerary parsing, unit labels across Home/Studio/Outro, and rendered video HUD/cards (preview & worker MP4). |
 | **Web Stack** | **Next.js 16 (App Router) + React 19 + TypeScript + Tailwind CSS v4** | Single cohesive codebase ready to host stateless Phase 6 API routes alongside the client studio. |
 
 ---
@@ -185,19 +185,19 @@ flowchart LR
 - **State & Local Persistence:** `zustand` (studio & playback state with debounced persistence), `idb` (`IndexedDB` with atomic `trips` + `assets` transactions)
 - **Video Encoding:** Browser `WebCodecs` (`VideoEncoder`, `VideoFrame`) + `mp4-muxer` (fast-start H.264 ISO BMFF)
 - **UI & Icons:** Custom inline-SVG Triplapse brand logo (`TriplapseLogo` + `icon.svg` / multi-size `favicon.ico`), `lucide-react`, Plus Jakarta Sans / Space Grotesk / JetBrains Mono
-- **Testing & Fixtures:** `vitest` (25 unit & integration tests across 4 mock trips, animation engine, i18n, and security/input hardening) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
+- **Testing & Fixtures:** `vitest` (65 unit & integration tests across 7 suites covering 4 mock trips, canonical dates/formatting, geocoder, animation engine, Canvas2D overlay/safe zones, Zustand store Undo/Redo, i18n, and security hardening) + `scripts/generate-mock-data.py` (pure-Python EXIF 2.3 injector & ZIP packager)
 
 ---
 
-## Scope: Implemented v1 vs. Next / v2+
+## Scope: Implemented v1 + Phase A vs. Next / v2+
 
-### Implemented in Core v1
-- Local photos, Album ZIP, Takeout sidecar ZIP, and Manual Stops & Quick Itinerary Builder (with destination-timezone alignment)
+### Implemented in Core v1 & Phase A (Trust & Correctness Sprint)
+- Local photos, Album ZIP, Takeout sidecar ZIP, and Manual Stops & Quick Itinerary Builder (with canonical hemisphere-safe UTC calendar dates, `Start ≤ End` date clamping, multilingual `EN/PT-BR/ES/FR/DE/IT` parsing, and destination-timezone photo alignment)
 - 4 built-in example trips (**Japan**, **Italy**, **Patagonia**, **Rio**) playable in one click from the home screen
-- Adaptive EXIF stop clustering, burst deduplication, Photon + accent-free offline geocoding, and curved geodesic route generation (with opposing arcs for round-trip return legs)
-- 3 OpenFreeMap 3D themes (**Clean Travel**, **Dark Neon**, **Warm Atlas**) + 4 Canvas2D collage layouts (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**) with aspect-aware overlay scaling (9:16, 1:1, 16:9)
-- Full Stop-by-Stop Studio with live preview, safe-zone overlay, freely addable photo-free stops (`Start`, `After #N`, `End`, `Round-trip`), interactive map pin repositioning, Unplaced Photos click-to-assign tray, `IndexedDB` auto-save, and `.triplapse.zip` backup export/import
-- Two-phase local-tile-cached WebCodecs H.264 `.mp4` exporter (1080p & 720p, 30 fps & 60 fps) with Live Render Monitor and per-frame blank-frame verification
+- Adaptive EXIF stop clustering, burst deduplication, city/proximity-biased Photon + 32-place accent-free offline geocoding, city/locality-preferring reverse geocoding, and curved geodesic route generation (with opposing arcs for round-trip return legs)
+- 3 OpenFreeMap 3D themes (**Clean Travel**, **Dark Neon**, **Warm Atlas**) + 4 Canvas2D collage layouts (**Polaroid**, **Editorial**, **Hero Strip**, **Film Strip**) with Reels safe-zone & sprocket clearance, distinct `bus` glyph, `0`-photo Outro accuracy, `Origin → Destination` mid-leg HUD, high-opacity HUD pills, and aspect-aware overlay scaling (9:16, 1:1, 16:9)
+- Responsive single-tree Stop-by-Stop Studio (`<md` tabs, `md` 2-row grid, `lg+` 3-column) with `ResizeObserver` projection sync, 50-entry **Undo/Redo** (`Cmd/Ctrl+Z`) + inline stop-delete undo + Home trip-delete confirmation, **Collage Order** photo reordering + 4-photo limit notice, auto-synced subtitles & round-trip stop counts, exact `15s/30s/60s` presets, `km`/`mi` unit parity across Home/Sidebar/Outro, interactive pan/zoom pin repositioning, accessible Unplaced Photos tray, `IndexedDB` auto-save, and NFD-normalized `.triplapse.zip` backup export/import
+- Two-phase local-tile-cached WebCodecs H.264 `.mp4` exporter (1080p & 720p, 30 fps & 60 fps) with Live Render Monitor, unified Phase 1 preparing/caching badge, collapsed-by-default `"Technical details"` telemetry, and per-frame blank-frame verification
 - Full localization in **English**, **Portuguese (PT-BR)**, **Spanish**, and **French** — automatically respecting the browser's default language, with a live language switcher, multilingual itinerary parsing, and localized video overlays/cards
 
 ### Next (Phase 6) & Future Roadmap (v2+)
