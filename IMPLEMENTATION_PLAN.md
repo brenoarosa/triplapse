@@ -74,8 +74,9 @@ triplapse/
 │   │   │   └── curve.ts                 # getVisualLegPath() — Bezier arc bow + opposing return loops + Chaikin smoothing
 │   │   ├── ingestion/
 │   │   │   ├── exif-reader.ts           # exifr extraction (DateTimeOriginal + OffsetTimeOriginal + GPS)
-│   │   │   ├── zip-importer.ts          # jszip extraction + Takeout .supplemental-metadata.json pairing
-│   │   │   ├── image-processor.ts       # OffscreenCanvas / Canvas downscaling (≤1200px & ≤320px)
+│   │   │   ├── zip-limits.ts            # Streaming bounded JSZip entry reader & ZipLimitError ceilings
+│   │   │   ├── zip-importer.ts          # Bounded streaming jszip extraction + Takeout .supplemental-metadata.json pairing
+│   │   │   ├── image-processor.ts       # Header dimension bomb guard + OffscreenCanvas / Canvas downscaling (≤1200px & ≤320px)
 │   │   │   └── quick-itinerary.ts       # Multilingual (EN/PT-BR/ES/FR) itinerary parser + destination-longitude day range helper
 │   │   ├── intelligence/
 │   │   │   ├── stop-clustering.ts       # Adaptive spatio-temporal EXIF stop clustering + date-based bucketing
@@ -96,8 +97,8 @@ triplapse/
 │   │   │   ├── webcodecs-export.ts      # Tier 1 pipelined producer/consumer exporter (30/60fps) + single-paint tile gate
 │   │   │   └── capabilities.ts          # WebCodecs H.264 profile probing (High@5.1 / 5.0 / 4.2 / Main / Baseline)
 │   │   ├── storage/
-│   │   │   ├── db.ts                    # IndexedDB wrapper via `idb` (trips & assets stores)
-│   │   │   └── project-io.ts            # Portable `.triplapse.zip` backup export & import
+│   │   │   ├── db.ts                    # IndexedDB wrapper via `idb` (trips & assets stores + atomic saveTripWithAssets)
+│   │   │   └── project-io.ts            # Schema-validated, bounded `.triplapse.zip` backup export & import
 │   │   └── demo/
 │   │       └── sample-trip.ts           # 4-trip Demo catalog & real EXIF-pipeline loader
 │   ├── workers/
@@ -122,7 +123,8 @@ triplapse/
     └── unit/
         ├── ingestion-and-intelligence.test.ts  # Full validation across all 4 trips (37 EXIF photos, ZIPs, unplaced, quick builder)
         ├── animation-engine.test.ts            # Schedule contiguity, curves, scaling, photo-free stops, store & geocoder
-        └── i18n.test.ts                        # Browser locale detection, dictionary completeness, multilingual itinerary & dates
+        ├── i18n.test.ts                        # Browser locale detection, dictionary completeness, multilingual itinerary & dates
+        └── security-hardening.test.ts          # Backup schema validation, theme/schedule guards, ZIP/image bomb ceilings, no-referrer fetches
 ```
 
 ---
@@ -270,11 +272,11 @@ export interface ExportDiagnostics {
 
 ### 4.1 Data Ingestion (`src/lib/ingestion/`)
 
-#### A. Local Files, Album ZIPs & Google Takeout (`exif-reader.ts`, `zip-importer.ts`, `image-processor.ts`)
+#### A. Local Files, Album ZIPs & Google Takeout (`exif-reader.ts`, `zip-limits.ts`, `zip-importer.ts`, `image-processor.ts`)
 - **Accepted formats:** `.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, and `.zip`.
 - **EXIF extraction (`exif-reader.ts`):** Uses `exifr.parse(input, { gps: true, exif: true, tiff: true, reviveValues: true })`. Explicitly applies `OffsetTimeOriginal` / `OffsetTimeDigitized` / `OffsetTime` (e.g. `+09:00`, `+02:00`, `-03:00`) when reconstructing UTC epoch ms from wall-clock `DateTimeOriginal`, and filters Null Island `(0, 0)` coordinates. Photos without EXIF safely return `{ takenAtMs: null, location: null }` (local files fall back to `file.lastModified` for `takenAtMs`).
-- **ZIP & Takeout pairing (`zip-importer.ts`):** Unpacks with `jszip`, ignoring `__MACOSX/` and dotfiles. Pairs images with matching `<photo>.supplemental-metadata.json` or `<photo>.json` sidecars, falling back to `geoDataExif` → `geoData` and `photoTakenTime.timestamp` whenever embedded EXIF GPS is absent.
-- **Image downscaling (`image-processor.ts`):** Uses `createImageBitmap` + `OffscreenCanvas` (with `<canvas>` fallback) to encode:
+- **Bounded streaming ZIP & Takeout pairing (`zip-limits.ts`, `zip-importer.ts`):** Unpacks with `jszip` via `streamPhotosFromZip()`, ignoring `__MACOSX/` and dotfiles, enforcing archive size (`512 MB`), entry count (`5,000`), photo count (`500`), per-entry (`256 KB` JSON / `50 MB` photo), and cumulative uncompressed (`512 MB`) decompression ceilings via streaming reads, and downscaling each photo one at a time in `ImportWizard` so large archives never buffer all full-resolution buffers in RAM. Pairs images with matching `<photo>.supplemental-metadata.json` or `<photo>.json` sidecars, falling back to `geoDataExif` → `geoData` and `photoTakenTime.timestamp` whenever embedded EXIF GPS is absent.
+- **Image dimension guard & downscaling (`image-processor.ts`):** Enforces a `50 MB` file cap and parses JPEG/PNG/WebP header dimensions before decoding (`≤16,384px` per edge, `≤64 MP` total surface, re-verified on `ImageBitmap`), then uses `createImageBitmap` + `OffscreenCanvas` (with `<canvas>` fallback) to encode:
   - **Working blob:** `≤1200px` max edge (`image/webp` quality `0.85`, JPEG fallback).
   - **Thumbnail blob:** `≤320px` max edge (`quality 0.75`).
 
@@ -351,8 +353,10 @@ export interface ExportDiagnostics {
 - **IndexedDB (`triplapse-db`, v1 — `db.ts`):**
   - `trips` store (`keyPath: 'id'`, index `'by-updated'`): stores `TripProject`.
   - `assets` store (`keyPath: 'id'`, index `'by-trip'`): stores `{ id, tripId, workingBlob, thumbBlob }`.
+  - `saveTripWithAssets()` writes the `trips` record and all `assets` blobs in a single atomic `readwrite` transaction (used by `ImportWizard`, `importTripBackupZip`, and `createDemoTrip`) so failed or GPS-less imports never leave orphaned photo blobs in `IndexedDB`.
 - **Auto-save (`studio-store.ts`):** Zustand debounces `saveTrip` writes by `450ms`.
-- **Portable Backups (`project-io.ts`):** Exports and restores `.triplapse.zip` containing `project.json` + all downscaled photo blobs under `photos/`. Restore lives in the Home screen's bottom Saved Trips / Backup Restore area (and `.triplapse.zip` files dropped in Step 1 auto-restore) so first-time mobile users land directly on photo upload rather than backup import.
+- **Portable Backups (`project-io.ts`):** Exports and restores `.triplapse.zip` containing `project.json` + all downscaled photo blobs under `photos/`. Import enforces archive/entry/uncompressed ceilings via `zip-limits.ts` and runs strict allowlist schema validation (`validateAndSanitizeBackupProject`) before writing anything to `IndexedDB`. Restore lives in the Home screen's bottom Saved Trips / Backup Restore area (and `.triplapse.zip` files dropped in Step 1 auto-restore) so first-time mobile users land directly on photo upload rather than backup import.
+- **Browser Security Policies (`layout.tsx`, `geocoder.ts`, `styles.ts`, `tile-cache.ts`):** Sets `<meta name="referrer" content="no-referrer">` and a static-export-compatible `<meta http-equiv="Content-Security-Policy">` restricting `connect-src` to `'self'`, `https://tiles.openfreemap.org`, and `https://photon.komoot.io` (plus `blob:`/`data:`), `object-src 'none'`, `base-uri 'self'`, and `form-action 'none'`. All external `fetch()` calls pass `referrerPolicy: 'no-referrer'` and `credentials: 'omit'` with explicit `AbortController` timeouts.
 
 ---
 
@@ -361,7 +365,7 @@ export interface ExportDiagnostics {
 | Phase | Scope | Status |
 |---|---|---|
 | **Mock Data Suite** | 4 complete mock trips (Japan, Italy, Patagonia, Rio — 37 EXIF JPEGs, Album/Takeout ZIPs, Quick Itineraries, lossless generator) | ✅ Completed |
-| **Phase 1** | Next.js 15 / TypeScript / Tailwind v4 scaffolding, core types, `IndexedDB` persistence, Zustand store, 4-trip Demo Gallery | ✅ Completed |
+| **Phase 1** | Next.js 16 / TypeScript / Tailwind v4 scaffolding, core types, `IndexedDB` persistence, Zustand store, 4-trip Demo Gallery | ✅ Completed |
 | **Phase 2** | OpenFreeMap 3D vector themes, deterministic animation engine, projected Canvas2D curved routes/pins, 4 collage layouts, HUD & Studio preview | ✅ Completed |
 | **Phase 3** | Option 2 Two-Phase Local Tile Cache (`tlcache://`), strict per-frame tile gate + blank-frame guard, Live Render Monitor, WebCodecs H.264 `.mp4` exporter (30/60 fps) | ✅ Completed |
 | **Phase 4** | EXIF reader, Album/Takeout ZIP importer, adaptive EXIF stop clustering, burst deduplication, curved route builder, Photon + accent-free offline geocoder | ✅ Completed |
@@ -387,10 +391,11 @@ export interface ExportDiagnostics {
 
 ## 8. Verification Summary
 
-1. **Automated Unit & Integration Tests (`npm test` — Vitest, 19/19 passing):**
+1. **Automated Unit & Integration Tests (`npm test` — Vitest 5, 25/25 passing):**
    - `tests/unit/ingestion-and-intelligence.test.ts`: Validates all 37 EXIF photos across `N/S/E/W` hemispheres and `+09:00`/`+02:00`/`-03:00` timezones, GPS-less routing to `unplacedPhotoIds`, Album & Takeout ZIP unpacking, pure EXIF adaptive stop clustering across all 4 trips (including Kyoto burst deduplication and Rio tight urban clustering), and timezone-aware Quick Itinerary bucketing.
    - `tests/unit/animation-engine.test.ts`: Validates segment contiguity, `15s`/`30s`/`60s` presets, 30fps `FrameState` continuity, curved route geometry & opposing round-trip return arcs, aspect-aware overlay scaling & 60fps bitrate scaling, photo-free waypoint framing/deduplication, Studio store insertion/transport preservation/manual unplaced photo assignment, diacritic-insensitive offline geocoding, and `precomputeDenseVisualLegs` / `projectFrameGeometry` transferable screen projection.
    - `tests/unit/i18n.test.ts`: Validates browser language matching (`en`, `pt-BR`, `es`, `fr`), preference ordering, `Accept-Language` `q`-weight parsing, dictionary completeness across all 4 locales, multilingual quick-itinerary parsing (`Out`/`Ene`/`févr`, localized transport modes), and localized default trip titles & collage dates.
+   - `tests/unit/security-hardening.test.ts`: Validates strict `.triplapse.zip` backup schema sanitization & rejection of traversal IDs/invalid coordinates/oversized paths, `MAP_THEMES` own-property guards & render schedule duration clamping, streaming ZIP bomb & entry/archive limit enforcement, JPEG/PNG image dimension bomb guards, and `no-referrer` / `credentials: 'omit'` enforcement on external fetches.
 2. **Typecheck & Production Build (`npm run typecheck && npm run build`):** Passes cleanly with zero TypeScript or lint errors.
 3. **Live Browser 1080p 60 fps Benchmark & End-to-End Verification:**
    - **Autumn in Japan 2025 (15s · 1080×1920 @ 60 fps · 900 frames · ~16.6 MB):**

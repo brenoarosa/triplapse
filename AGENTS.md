@@ -1,6 +1,6 @@
 # Triplapse — Agent Instructions & Project Principles
 
-**Triplapse** is a local-first Next.js 15 + React 19 + TypeScript web app that turns travel photos and manual itineraries into animated 3D map-itinerary short videos (MapLibre GL v5 + Canvas2D + WebCodecs H.264 `.mp4`).
+**Triplapse** is a local-first Next.js 16 + React 19 + TypeScript web app that turns travel photos and manual itineraries into animated 3D map-itinerary short videos (MapLibre GL v5 + Canvas2D + WebCodecs H.264 `.mp4`).
 
 All agents working in this repository must follow these principles on every session.
 
