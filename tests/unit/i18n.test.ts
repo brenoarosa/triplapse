@@ -63,6 +63,15 @@ describe('i18n — Browser Locale Detection & Translations', () => {
     expect(getMessages('fr').videoOverlay.statDays).toBe('JOURS');
   });
 
+  it('keeps Step 2 placeSearchPlaceholder compact and supports km/mi units on home trip cards across all locales', () => {
+    for (const locale of SUPPORTED_LOCALES) {
+      const m = getMessages(locale);
+      expect(m.importWizard.placeSearchPlaceholder.length).toBeLessThanOrEqual(32);
+      expect(m.home.tripCardStats(4, 13, '1,240')).toContain('1,240 km');
+      expect(m.home.tripCardStats(4, 13, '770', 'mi')).toContain('770 mi');
+    }
+  });
+
   it('parses quick itineraries in PT-BR, Spanish, and French with localized months & transport', () => {
     const ptStops = parseQuickItineraryText(
       'Out 10-12 Tóquio\nOut 13-14 Hakone (trem)\n15-17 out Quioto (ônibus)',
