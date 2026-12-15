@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   Bus,
   Car,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Crosshair,
   Footprints,
@@ -17,16 +19,25 @@ import {
   Ship,
   TrainFront,
   Trash2,
+  Undo2,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PlaceSearchInput } from '@/components/common/PlaceSearchInput';
 import { useI18n } from '@/components/i18n/I18nProvider';
-import { formatNumber } from '@/lib/i18n';
+import {
+  clampDateRangeIso,
+  countUniqueStops,
+  formatDistanceValue,
+  getStopDateRangeIso,
+  parseIsoDateToUtcMs,
+} from '@/lib/utils/trip-format';
 import { useStudioStore, type AddStopPosition } from '@/store/studio-store';
 import type { CollageLayout, TransportMode } from '@/types/trip';
 
 interface StopSidebarProps {
   thumbUrls: Record<string, string>;
+  className?: string;
 }
 
 const TRANSPORT_ICONS: Array<{ mode: TransportMode; Icon: typeof Plane }> = [
@@ -45,36 +56,60 @@ const COLLAGE_IDS: readonly CollageLayout[] = [
   'film-strip',
 ];
 
-function toDateInputVal(ms: number): string {
-  try {
-    return new Date(ms).toISOString().slice(0, 10);
-  } catch {
-    return '2025-10-10';
-  }
-}
-
-export function StopSidebar({ thumbUrls }: StopSidebarProps) {
+export function StopSidebar({ thumbUrls, className = '' }: StopSidebarProps) {
   const { locale, t } = useI18n();
   const project = useStudioStore((s) => s.project);
   const selectedStopId = useStudioStore((s) => s.selectedStopId);
   const isPinPickingMode = useStudioStore((s) => s.isPinPickingMode);
+  const featuredLimitNotice = useStudioStore((s) => s.featuredLimitNotice);
+  const canUndo = useStudioStore((s) => s.canUndo);
   const jumpToStop = useStudioStore((s) => s.jumpToStop);
-  const selectStop = useStudioStore((s) => s.selectStop);
   const updateStop = useStudioStore((s) => s.updateStop);
   const setStopCollageLayout = useStudioStore((s) => s.setStopCollageLayout);
   const toggleFeaturedPhoto = useStudioStore((s) => s.toggleFeaturedPhoto);
+  const moveFeaturedPhoto = useStudioStore((s) => s.moveFeaturedPhoto);
+  const clearFeaturedLimitNotice = useStudioStore((s) => s.clearFeaturedLimitNotice);
   const reorderStops = useStudioStore((s) => s.reorderStops);
   const deleteStop = useStudioStore((s) => s.deleteStop);
   const addStop = useStudioStore((s) => s.addStop);
   const assignUnplacedPhoto = useStudioStore((s) => s.assignUnplacedPhoto);
   const updateLegTransport = useStudioStore((s) => s.updateLegTransport);
   const setPinPickingMode = useStudioStore((s) => s.setPinPickingMode);
+  const undo = useStudioStore((s) => s.undo);
 
   const [showAddStop, setShowAddStop] = useState(false);
   const [addPosition, setAddPosition] = useState<AddStopPosition>('start');
+  const [deletedStopNotice, setDeletedStopNotice] = useState<string | null>(null);
+  const [unplacedNeedsStopNotice, setUnplacedNeedsStopNotice] = useState(false);
+
+  const photoById = useMemo(
+    () => new Map((project?.photos ?? []).map((p) => [p.id, p])),
+    [project?.photos]
+  );
+
+  const selectedStop = useMemo(
+    () =>
+      project && selectedStopId
+        ? (project.stops.find((s) => s.id === selectedStopId) ?? null)
+        : null,
+    [project, selectedStopId]
+  );
+
+  useEffect(() => {
+    if (selectedStop) {
+      setUnplacedNeedsStopNotice(false);
+    }
+  }, [selectedStop]);
+
+  useEffect(() => {
+    if (!canUndo) {
+      setDeletedStopNotice(null);
+    }
+  }, [canUndo]);
 
   if (!project) return null;
 
+  const uniqueStopCount = countUniqueStops(project.stops);
   const selectedStopIndex = selectedStopId
     ? project.stops.findIndex((s) => s.id === selectedStopId)
     : -1;
@@ -90,11 +125,13 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
   ];
 
   return (
-    <aside className="theme-panel flex h-full w-full flex-col border-r border-border-subtle lg:w-80 xl:w-[340px]">
+    <aside
+      className={`theme-panel flex min-h-0 w-full flex-col border-border-subtle md:h-full lg:w-80 lg:border-r lg:border-t-0 xl:w-[340px] ${className}`}
+    >
       <div className="flex items-center justify-between border-b border-border-subtle px-4 py-3">
         <div>
           <h2 className="font-display text-sm font-semibold text-ink">
-            {t.stopSidebar.title(project.stops.length)}
+            {t.stopSidebar.title(uniqueStopCount)}
           </h2>
           <p className="text-[11px] text-ink-faint">{t.stopSidebar.subtitle}</p>
         </div>
@@ -163,10 +200,44 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
 
       {/* Scrollable Stop Cards + Leg Connectors */}
       <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+        {deletedStopNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-1 flex items-center justify-between gap-2 rounded-xl border border-border-strong bg-surface-elevated px-3 py-2 text-xs text-ink-secondary shadow-sm"
+          >
+            <span className="truncate">{t.stopSidebar.stopDeletedBanner(deletedStopNotice)}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {canUndo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    undo();
+                    setDeletedStopNotice(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-text hover:bg-accent hover:text-accent-fg"
+                >
+                  <Undo2 className="h-3 w-3" />
+                  {t.stopSidebar.undoAction}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setDeletedStopNotice(null)}
+                aria-label={t.stopSidebar.dismissWarningAria}
+                className="rounded p-0.5 text-ink-faint hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {project.stops.map((stop, idx) => {
           const isSelected = selectedStopId === stop.id;
           const leg = project.legs[idx];
           const photoCount = stop.allPhotoIds.length;
+          const { startDateIso, endDateIso } = getStopDateRangeIso(stop);
 
           return (
             <div key={stop.id}>
@@ -202,11 +273,8 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                       )}
                     </div>
                     <div className="text-[11px] text-ink-faint">
-                      {toDateInputVal(stop.startMs)}
-                      {toDateInputVal(stop.endMs) !== toDateInputVal(stop.startMs)
-                        ? ` → ${toDateInputVal(stop.endMs)}`
-                        : ''}{' '}
-                      ·{' '}
+                      {startDateIso}
+                      {endDateIso !== startDateIso ? ` → ${endDateIso}` : ''} ·{' '}
                       {photoCount === 0 ? (
                         <span className="text-info-text">{t.stopSidebar.stopOnlyNoPhotos}</span>
                       ) : (
@@ -223,7 +291,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         <img
                           key={pid}
                           src={thumbUrls[pid]}
-                          alt=""
+                          alt={photoById.get(pid)?.filename ?? ''}
                           className="h-7 w-7 rounded-md border border-surface-elevated object-cover"
                         />
                       ) : null
@@ -274,10 +342,21 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         </label>
                         <input
                           type="date"
-                          value={toDateInputVal(stop.startMs)}
+                          value={startDateIso}
+                          max={endDateIso}
                           onChange={(e) => {
-                            const ms = Date.parse(`${e.target.value}T09:00:00Z`);
-                            if (Number.isFinite(ms)) updateStop(stop.id, { startMs: ms });
+                            if (!e.target.value) return;
+                            const clamped = clampDateRangeIso(
+                              e.target.value,
+                              endDateIso,
+                              'start'
+                            );
+                            updateStop(stop.id, {
+                              startDateIso: clamped.startDateIso,
+                              endDateIso: clamped.endDateIso,
+                              startMs: parseIsoDateToUtcMs(clamped.startDateIso, 9),
+                              endMs: parseIsoDateToUtcMs(clamped.endDateIso, 18),
+                            });
                           }}
                           className="w-full rounded-lg border border-border-strong bg-surface-subtle px-2 py-1 text-[11px] text-ink"
                         />
@@ -288,10 +367,21 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         </label>
                         <input
                           type="date"
-                          value={toDateInputVal(stop.endMs)}
+                          value={endDateIso}
+                          min={startDateIso}
                           onChange={(e) => {
-                            const ms = Date.parse(`${e.target.value}T18:00:00Z`);
-                            if (Number.isFinite(ms)) updateStop(stop.id, { endMs: ms });
+                            if (!e.target.value) return;
+                            const clamped = clampDateRangeIso(
+                              startDateIso,
+                              e.target.value,
+                              'end'
+                            );
+                            updateStop(stop.id, {
+                              startDateIso: clamped.startDateIso,
+                              endDateIso: clamped.endDateIso,
+                              startMs: parseIsoDateToUtcMs(clamped.startDateIso, 9),
+                              endMs: parseIsoDateToUtcMs(clamped.endDateIso, 18),
+                            });
                           }}
                           className="w-full rounded-lg border border-border-strong bg-surface-subtle px-2 py-1 text-[11px] text-ink"
                         />
@@ -337,40 +427,131 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                           {t.stopSidebar.emptyStopHint}
                         </p>
                       ) : (
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {stop.allPhotoIds.map((pid) => {
-                            const orderNum = stop.featuredPhotoIds.indexOf(pid);
-                            const active = orderNum >= 0;
-                            return (
+                        <>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {stop.allPhotoIds.map((pid, photoIdx) => {
+                              const orderNum = stop.featuredPhotoIds.indexOf(pid);
+                              const active = orderNum >= 0;
+                              const photo = photoById.get(pid);
+                              const filename = photo?.filename ?? `photo-${photoIdx + 1}`;
+                              const altText = photo?.caption
+                                ? `${filename} — ${photo.caption}`
+                                : filename;
+                              return (
+                                <button
+                                  key={pid}
+                                  type="button"
+                                  title={filename}
+                                  aria-pressed={active}
+                                  aria-label={
+                                    active
+                                      ? t.stopSidebar.featuredPhotoSelectedAria(
+                                          filename,
+                                          orderNum + 1
+                                        )
+                                      : t.stopSidebar.featuredPhotoUnselectedAria(filename)
+                                  }
+                                  onClick={() => toggleFeaturedPhoto(stop.id, pid)}
+                                  className={`group relative aspect-square overflow-hidden rounded-lg border-2 transition ${
+                                    active
+                                      ? 'border-accent ring-1 ring-accent-border'
+                                      : 'border-transparent opacity-55 hover:opacity-90'
+                                  }`}
+                                >
+                                  {thumbUrls[pid] ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={thumbUrls[pid]}
+                                      alt={altText}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="h-full w-full bg-surface-subtle" />
+                                  )}
+                                  {active && (
+                                    <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent font-mono text-[10px] font-bold text-accent-fg shadow">
+                                      {orderNum + 1}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {featuredLimitNotice?.stopId === stop.id && (
+                            <div
+                              role="alert"
+                              className="mt-2 flex items-start justify-between gap-2 rounded-lg border border-warn-border bg-warn-soft px-2.5 py-1.5 text-[11px] text-warn-text"
+                            >
+                              <span className="flex items-start gap-1.5">
+                                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>{t.stopSidebar.featuredLimitWarning}</span>
+                              </span>
                               <button
-                                key={pid}
                                 type="button"
-                                onClick={() => toggleFeaturedPhoto(stop.id, pid)}
-                                className={`group relative aspect-square overflow-hidden rounded-lg border-2 transition ${
-                                  active
-                                    ? 'border-accent ring-1 ring-accent-border'
-                                    : 'border-transparent opacity-55 hover:opacity-90'
-                                }`}
+                                onClick={clearFeaturedLimitNotice}
+                                aria-label={t.stopSidebar.dismissWarningAria}
+                                className="shrink-0 rounded p-0.5 hover:bg-black/10"
                               >
-                                {thumbUrls[pid] ? (
-                                  // eslint-disable-next-line @next/next/no-img-element
-                                  <img
-                                    src={thumbUrls[pid]}
-                                    alt=""
-                                    className="h-full w-full object-cover"
-                                  />
-                                ) : (
-                                  <div className="h-full w-full bg-surface-subtle" />
-                                )}
-                                {active && (
-                                  <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent font-mono text-[10px] font-bold text-accent-fg shadow">
-                                    {orderNum + 1}
-                                  </span>
-                                )}
+                                <X className="h-3 w-3" />
                               </button>
-                            );
-                          })}
-                        </div>
+                            </div>
+                          )}
+
+                          {stop.featuredPhotoIds.length > 0 && (
+                            <div className="mt-2 space-y-1">
+                              <div className="text-[10px] font-medium uppercase tracking-wider text-ink-faint">
+                                {t.stopSidebar.featuredOrderLabel}
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {stop.featuredPhotoIds.map((pid, pIdx) => {
+                                  const photo = photoById.get(pid);
+                                  const filename = photo?.filename ?? `photo-${pIdx + 1}`;
+                                  return (
+                                    <div
+                                      key={pid}
+                                      className="inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-subtle p-1"
+                                    >
+                                      {thumbUrls[pid] ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={thumbUrls[pid]}
+                                          alt={filename}
+                                          className="h-6 w-6 rounded object-cover"
+                                        />
+                                      ) : (
+                                        <div className="h-6 w-6 rounded bg-surface" />
+                                      )}
+                                      <span className="px-0.5 font-mono text-[10px] font-bold text-ink-secondary">
+                                        #{pIdx + 1}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={pIdx === 0}
+                                        onClick={() => moveFeaturedPhoto(stop.id, pid, -1)}
+                                        aria-label={t.stopSidebar.movePhotoEarlierAria(filename)}
+                                        title={t.stopSidebar.movePhotoEarlierAria(filename)}
+                                        className="rounded p-0.5 text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-30"
+                                      >
+                                        <ChevronLeft className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={pIdx === stop.featuredPhotoIds.length - 1}
+                                        onClick={() => moveFeaturedPhoto(stop.id, pid, 1)}
+                                        aria-label={t.stopSidebar.movePhotoLaterAria(filename)}
+                                        title={t.stopSidebar.movePhotoLaterAria(filename)}
+                                        className="rounded p-0.5 text-ink-muted hover:bg-surface-hover hover:text-ink disabled:opacity-30"
+                                      >
+                                        <ChevronRight className="h-3.5 w-3.5" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
 
@@ -413,7 +594,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                         <button
                           type="button"
                           onClick={() => {
-                            selectStop(null);
+                            setDeletedStopNotice(stop.name);
                             deleteStop(stop.id);
                           }}
                           className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-ink-faint transition hover:bg-danger-soft hover:text-danger-text"
@@ -451,7 +632,7 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
                     })}
                   </div>
                   <span className="font-mono text-[10px] text-ink-faint">
-                    {formatNumber(Math.round(leg.distanceKm), locale)} km
+                    {formatDistanceValue(leg.distanceKm, project.settings.distanceUnit, locale)}
                   </span>
                 </div>
               )}
@@ -466,29 +647,68 @@ export function StopSidebar({ thumbUrls }: StopSidebarProps) {
               <MapPin className="h-3.5 w-3.5" />
               {t.stopSidebar.unplacedTitle(project.unplacedPhotoIds.length)}
             </div>
-            <p className="mb-2 text-[11px] text-warn-text opacity-80">
-              {t.stopSidebar.unplacedHint}
+            <p className="mb-2 text-[11px] text-warn-text opacity-85">
+              {selectedStop
+                ? t.stopSidebar.unplacedAssignToStopHint(selectedStop.name)
+                : t.stopSidebar.unplacedSelectStopFirst}
             </p>
+            {unplacedNeedsStopNotice && !selectedStop && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="mb-2 rounded-lg border border-warn-border bg-surface/75 px-2.5 py-1.5 text-[11px] font-medium text-warn-text"
+              >
+                {t.stopSidebar.unplacedSelectStopFirst}
+              </p>
+            )}
             <div className="grid grid-cols-4 gap-1.5">
-              {project.unplacedPhotoIds.map((pid) => (
-                <button
-                  key={pid}
-                  type="button"
-                  disabled={!selectedStopId}
-                  onClick={() => selectedStopId && assignUnplacedPhoto(pid, selectedStopId)}
-                  className="group relative aspect-square overflow-hidden rounded-lg border border-warn-border"
-                >
-                  {thumbUrls[pid] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={thumbUrls[pid]} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="h-full w-full bg-surface-subtle" />
-                  )}
-                  <span className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition group-hover:opacity-100">
-                    <Check className="h-4 w-4 text-emerald-400" />
-                  </span>
-                </button>
-              ))}
+              {project.unplacedPhotoIds.map((pid, photoIdx) => {
+                const photo = photoById.get(pid);
+                const filename = photo?.filename ?? `unplaced-${photoIdx + 1}`;
+                const altText = photo?.caption ? `${filename} — ${photo.caption}` : filename;
+                const label = selectedStop
+                  ? t.stopSidebar.assignPhotoToStopTitle(filename, selectedStop.name)
+                  : t.stopSidebar.unplacedSelectStopTitle(filename);
+
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    aria-disabled={!selectedStop}
+                    title={label}
+                    aria-label={label}
+                    onClick={() => {
+                      if (!selectedStop) {
+                        setUnplacedNeedsStopNotice(true);
+                        return;
+                      }
+                      setUnplacedNeedsStopNotice(false);
+                      assignUnplacedPhoto(pid, selectedStop.id);
+                    }}
+                    className={`group relative aspect-square overflow-hidden rounded-lg border transition ${
+                      selectedStop
+                        ? 'border-warn-border hover:border-accent'
+                        : 'cursor-not-allowed border-warn-border/60 opacity-60'
+                    }`}
+                  >
+                    {thumbUrls[pid] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={thumbUrls[pid]}
+                        alt={altText}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-surface-subtle" />
+                    )}
+                    {selectedStop && (
+                      <span className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition group-hover:opacity-100">
+                        <Check className="h-4 w-4 text-emerald-400" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

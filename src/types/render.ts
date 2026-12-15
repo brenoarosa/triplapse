@@ -63,6 +63,9 @@ export interface FrameState {
   outroState?: OutroStatsState;
   activeStopIndex: number;
   segmentType: CueSegment['type'];
+  activeLegLabel?: string;
+  fromStopName?: string;
+  toStopName?: string;
 }
 
 export interface ExportConfig {

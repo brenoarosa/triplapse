@@ -3,8 +3,16 @@
 import { create } from 'zustand';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
 import { haversineKm } from '@/lib/geo/math';
+import { DEFAULT_LOCALE, type Locale } from '@/lib/i18n';
 import { buildRouteLegs } from '@/lib/intelligence/route-builder';
+import { formatSubtitle } from '@/lib/intelligence/trip-assembler';
 import { saveTrip } from '@/lib/storage/db';
+import {
+  addDaysIso,
+  getStopDateRangeIso,
+  parseIsoDateToUtcMs,
+  todayIso,
+} from '@/lib/utils/trip-format';
 import type {
   CollageLayout,
   GeoPoint,
@@ -23,29 +31,57 @@ export interface StopPlaceDraft {
   center: GeoPoint;
 }
 
+export interface HistorySnapshot {
+  project: TripProject;
+  selectedStopId: string | null;
+}
+
+export interface FeaturedLimitNotice {
+  stopId: string;
+  photoId: string;
+  ts: number;
+}
+
+export type ToggleFeaturedResult =
+  | { ok: true }
+  | { ok: false; reason: 'limit' | 'missing' };
+
+const MAX_HISTORY = 50;
+
 interface StudioState {
   project: TripProject | null;
+  locale: Locale;
   selectedStopId: string | null;
   isPlaying: boolean;
   currentTimeMs: number;
   showSafeZones: boolean;
   isPinPickingMode: boolean;
   saveStatus: 'idle' | 'saving' | 'saved';
+  featuredLimitNotice: FeaturedLimitNotice | null;
+
+  past: HistorySnapshot[];
+  future: HistorySnapshot[];
+  canUndo: boolean;
+  canRedo: boolean;
 
   setProject: (project: TripProject | null) => void;
+  setLocale: (locale: Locale) => void;
   selectStop: (stopId: string | null) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentTimeMs: (ms: number) => void;
   jumpToStop: (stopId: string) => void;
   toggleSafeZones: () => void;
   setPinPickingMode: (active: boolean) => void;
+  clearFeaturedLimitNotice: () => void;
+  undo: () => void;
+  redo: () => void;
 
   updateMeta: (patch: { title?: string; subtitle?: string }) => void;
   updateSettings: (patch: Partial<TripSettings>) => void;
   updateStop: (stopId: string, patch: Partial<TripStop>) => void;
   updateStopLocation: (stopId: string, center: GeoPoint) => void;
   setStopCollageLayout: (stopId: string, layout: CollageLayout) => void;
-  toggleFeaturedPhoto: (stopId: string, photoId: string) => void;
+  toggleFeaturedPhoto: (stopId: string, photoId: string) => ToggleFeaturedResult;
   moveFeaturedPhoto: (stopId: string, photoId: string, direction: -1 | 1) => void;
   reorderStops: (fromIndex: number, toIndex: number) => void;
   deleteStop: (stopId: string) => void;
@@ -57,22 +93,71 @@ interface StudioState {
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let stopIdSeq = 0;
 
+function clearPendingSaveTimer(): void {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+}
+
 function schedulePersist(
   get: () => StudioState,
   set: (partial: Partial<StudioState>) => void
 ): void {
   set({ saveStatus: 'saving' });
-  if (saveTimer) clearTimeout(saveTimer);
+  clearPendingSaveTimer();
   saveTimer = setTimeout(async () => {
+    saveTimer = null;
     const proj = get().project;
     if (!proj) return;
+    const projId = proj.id;
+    if (typeof indexedDB === 'undefined') {
+      if (get().project?.id === projId) set({ saveStatus: 'idle' });
+      return;
+    }
     try {
       await saveTrip(proj);
-      set({ saveStatus: 'saved' });
+      if (get().project?.id === projId) set({ saveStatus: 'saved' });
     } catch {
-      set({ saveStatus: 'idle' });
+      if (get().project?.id === projId) set({ saveStatus: 'idle' });
     }
   }, 450);
+}
+
+function withAutoSubtitle(
+  project: TripProject,
+  stops: TripStop[],
+  locale: Locale
+): string | undefined {
+  if (project.subtitleCustomized === true) {
+    return project.subtitle;
+  }
+  return formatSubtitle(stops, locale) || undefined;
+}
+
+function commitProjectChange(
+  get: () => StudioState,
+  set: (partial: Partial<StudioState>) => void,
+  nextProject: TripProject,
+  extra?: Partial<StudioState>
+): void {
+  const state = get();
+  if (!state.project) return;
+  const nextPast = [
+    ...state.past,
+    { project: state.project, selectedStopId: state.selectedStopId },
+  ].slice(-MAX_HISTORY);
+
+  set({
+    project: { ...nextProject, updatedAtMs: Date.now() },
+    past: nextPast,
+    future: [],
+    canUndo: nextPast.length > 0,
+    canRedo: false,
+    featuredLimitNotice: null,
+    ...extra,
+  });
+  schedulePersist(get, set);
 }
 
 /**
@@ -115,14 +200,21 @@ function reindexStops(stops: TripStop[]): TripStop[] {
 
 export const useStudioStore = create<StudioState>((set, get) => ({
   project: null,
+  locale: DEFAULT_LOCALE,
   selectedStopId: null,
   isPlaying: false,
   currentTimeMs: 0,
   showSafeZones: false,
   isPinPickingMode: false,
   saveStatus: 'idle',
+  featuredLimitNotice: null,
+  past: [],
+  future: [],
+  canUndo: false,
+  canRedo: false,
 
-  setProject: (project) =>
+  setProject: (project) => {
+    clearPendingSaveTimer();
     set({
       project,
       selectedStopId: project?.stops[0]?.id ?? null,
@@ -130,9 +222,34 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       currentTimeMs: 0,
       isPinPickingMode: false,
       saveStatus: project ? 'saved' : 'idle',
+      featuredLimitNotice: null,
+      past: [],
+      future: [],
+      canUndo: false,
+      canRedo: false,
+    });
+  },
+
+  setLocale: (locale) =>
+    set((state) => {
+      if (!state.project || state.project.subtitleCustomized === true) {
+        return { locale };
+      }
+      const nextSubtitle = formatSubtitle(state.project.stops, locale) || undefined;
+      if (nextSubtitle === state.project.subtitle) {
+        return { locale };
+      }
+      return {
+        locale,
+        project: {
+          ...state.project,
+          subtitle: nextSubtitle,
+        },
+      };
     }),
 
-  selectStop: (stopId) => set({ selectedStopId: stopId, isPinPickingMode: false }),
+  selectStop: (stopId) =>
+    set({ selectedStopId: stopId, isPinPickingMode: false, featuredLimitNotice: null }),
 
   setPlaying: (isPlaying) => set({ isPlaying }),
 
@@ -145,9 +262,19 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const seg = schedule.segments.find((s) => s.type === 'stop' && s.stopId === stopId);
     if (seg) {
       const targetMs = seg.startMs + Math.round((seg.endMs - seg.startMs) * 0.42);
-      set({ selectedStopId: stopId, currentTimeMs: targetMs, isPlaying: false });
+      set({
+        selectedStopId: stopId,
+        currentTimeMs: targetMs,
+        isPlaying: false,
+        isPinPickingMode: false,
+        featuredLimitNotice: null,
+      });
     } else {
-      set({ selectedStopId: stopId });
+      set({
+        selectedStopId: stopId,
+        isPinPickingMode: false,
+        featuredLimitNotice: null,
+      });
     }
   },
 
@@ -155,75 +282,192 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setPinPickingMode: (isPinPickingMode) => set({ isPinPickingMode }),
 
+  clearFeaturedLimitNotice: () => set({ featuredLimitNotice: null }),
+
+  undo: () => {
+    const state = get();
+    if (state.past.length === 0 || !state.project) return;
+    const prev = state.past[state.past.length - 1];
+    const nextPast = state.past.slice(0, -1);
+    const nextFuture = [
+      ...state.future,
+      { project: state.project, selectedStopId: state.selectedStopId },
+    ].slice(-MAX_HISTORY);
+
+    const restoredProject: TripProject = {
+      ...prev.project,
+      subtitle:
+        prev.project.subtitleCustomized !== true && prev.project.subtitle !== undefined
+          ? withAutoSubtitle(prev.project, prev.project.stops, state.locale)
+          : prev.project.subtitle,
+      updatedAtMs: Date.now(),
+    };
+    const validSelectedStopId =
+      prev.selectedStopId && restoredProject.stops.some((s) => s.id === prev.selectedStopId)
+        ? prev.selectedStopId
+        : (restoredProject.stops[0]?.id ?? null);
+    const maxDuration = buildRenderSchedule(restoredProject).totalDurationMs;
+    const clampedTimeMs = Math.max(0, Math.min(state.currentTimeMs, maxDuration));
+
+    set({
+      project: restoredProject,
+      selectedStopId: validSelectedStopId,
+      past: nextPast,
+      future: nextFuture,
+      canUndo: nextPast.length > 0,
+      canRedo: nextFuture.length > 0,
+      isPlaying: false,
+      isPinPickingMode: false,
+      featuredLimitNotice: null,
+      currentTimeMs: clampedTimeMs,
+    });
+    schedulePersist(get, set);
+  },
+
+  redo: () => {
+    const state = get();
+    if (state.future.length === 0 || !state.project) return;
+    const next = state.future[state.future.length - 1];
+    const nextFuture = state.future.slice(0, -1);
+    const nextPast = [
+      ...state.past,
+      { project: state.project, selectedStopId: state.selectedStopId },
+    ].slice(-MAX_HISTORY);
+
+    const restoredProject: TripProject = {
+      ...next.project,
+      subtitle:
+        next.project.subtitleCustomized !== true && next.project.subtitle !== undefined
+          ? withAutoSubtitle(next.project, next.project.stops, state.locale)
+          : next.project.subtitle,
+      updatedAtMs: Date.now(),
+    };
+    const validSelectedStopId =
+      next.selectedStopId && restoredProject.stops.some((s) => s.id === next.selectedStopId)
+        ? next.selectedStopId
+        : (restoredProject.stops[0]?.id ?? null);
+    const maxDuration = buildRenderSchedule(restoredProject).totalDurationMs;
+    const clampedTimeMs = Math.max(0, Math.min(state.currentTimeMs, maxDuration));
+
+    set({
+      project: restoredProject,
+      selectedStopId: validSelectedStopId,
+      past: nextPast,
+      future: nextFuture,
+      canUndo: nextPast.length > 0,
+      canRedo: nextFuture.length > 0,
+      isPlaying: false,
+      isPinPickingMode: false,
+      featuredLimitNotice: null,
+      currentTimeMs: clampedTimeMs,
+    });
+    schedulePersist(get, set);
+  },
+
   updateMeta: (patch) => {
     const project = get().project;
     if (!project) return;
-    set({
-      project: {
-        ...project,
-        ...patch,
-        updatedAtMs: Date.now(),
-      },
+    const titleChanged =
+      'title' in patch && patch.title !== undefined && patch.title !== project.title;
+    const hasSubtitlePatch = 'subtitle' in patch;
+    const subtitleCleared = hasSubtitlePatch && (patch.subtitle ?? '').trim() === '';
+    const nextSubtitle = hasSubtitlePatch
+      ? subtitleCleared
+        ? undefined
+        : patch.subtitle
+      : project.subtitle;
+    const nextSubtitleCustomized = hasSubtitlePatch
+      ? !subtitleCleared
+      : project.subtitleCustomized;
+    const subtitleChanged = nextSubtitle !== project.subtitle;
+    const subtitleCustomizedChanged =
+      nextSubtitleCustomized !== project.subtitleCustomized;
+
+    if (!titleChanged && !subtitleChanged && !subtitleCustomizedChanged) return;
+
+    commitProjectChange(get, set, {
+      ...project,
+      ...(titleChanged ? { title: patch.title } : {}),
+      subtitle: nextSubtitle,
+      subtitleCustomized: nextSubtitleCustomized,
     });
-    schedulePersist(get, set);
   },
 
   updateSettings: (patch) => {
     const project = get().project;
     if (!project) return;
-    set({
-      project: {
-        ...project,
-        settings: { ...project.settings, ...patch },
-        updatedAtMs: Date.now(),
-      },
+    const hasChange = (Object.keys(patch) as Array<keyof TripSettings>).some(
+      (key) => patch[key] !== project.settings[key]
+    );
+    if (!hasChange) return;
+
+    commitProjectChange(get, set, {
+      ...project,
+      settings: { ...project.settings, ...patch },
     });
-    schedulePersist(get, set);
   },
 
   updateStop: (stopId, patch) => {
-    const project = get().project;
+    const { project, locale } = get();
     if (!project) return;
+    const target = project.stops.find((s) => s.id === stopId);
+    if (!target) return;
+
     const stops = project.stops.map((s) => (s.id === stopId ? { ...s, ...patch } : s));
-    set({
-      project: { ...project, stops, updatedAtMs: Date.now() },
+    const datesTouched =
+      'startMs' in patch ||
+      'endMs' in patch ||
+      'startDateIso' in patch ||
+      'endDateIso' in patch;
+    const subtitle = datesTouched ? withAutoSubtitle(project, stops, locale) : project.subtitle;
+
+    commitProjectChange(get, set, {
+      ...project,
+      stops,
+      subtitle,
     });
-    schedulePersist(get, set);
   },
 
   updateStopLocation: (stopId, center) => {
     const project = get().project;
     if (!project) return;
+    const target = project.stops.find((s) => s.id === stopId);
+    if (!target) return;
+
     const stops = project.stops.map((s) => (s.id === stopId ? { ...s, center } : s));
     const legs = rebuildLegsPreservingModes(project, stops);
-    set({
-      project: { ...project, stops, legs, updatedAtMs: Date.now() },
-      isPinPickingMode: false,
-    });
-    schedulePersist(get, set);
+    commitProjectChange(get, set, { ...project, stops, legs }, { isPinPickingMode: false });
   },
 
   setStopCollageLayout: (stopId, collageLayout) => {
+    const stop = get().project?.stops.find((s) => s.id === stopId);
+    if (!stop || stop.collageLayout === collageLayout) return;
     get().updateStop(stopId, { collageLayout });
   },
 
   toggleFeaturedPhoto: (stopId, photoId) => {
     const project = get().project;
-    if (!project) return;
+    if (!project) return { ok: false, reason: 'missing' };
     const stop = project.stops.find((s) => s.id === stopId);
-    if (!stop) return;
+    if (!stop) return { ok: false, reason: 'missing' };
 
     const exists = stop.featuredPhotoIds.includes(photoId);
-    let nextFeatured: string[];
     if (exists) {
-      nextFeatured = stop.featuredPhotoIds.filter((id) => id !== photoId);
-    } else if (stop.featuredPhotoIds.length >= 4) {
-      nextFeatured = [...stop.featuredPhotoIds.slice(0, 3), photoId];
-    } else {
-      nextFeatured = [...stop.featuredPhotoIds, photoId];
+      const nextFeatured = stop.featuredPhotoIds.filter((id) => id !== photoId);
+      get().updateStop(stopId, { featuredPhotoIds: nextFeatured });
+      return { ok: true };
     }
 
+    if (stop.featuredPhotoIds.length >= 4) {
+      set({
+        featuredLimitNotice: { stopId, photoId, ts: Date.now() },
+      });
+      return { ok: false, reason: 'limit' };
+    }
+
+    const nextFeatured = [...stop.featuredPhotoIds, photoId];
     get().updateStop(stopId, { featuredPhotoIds: nextFeatured });
+    return { ok: true };
   },
 
   moveFeaturedPhoto: (stopId, photoId, direction) => {
@@ -240,7 +484,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   reorderStops: (fromIndex, toIndex) => {
-    const project = get().project;
+    const { project, locale } = get();
     if (!project) return;
     if (
       fromIndex === toIndex ||
@@ -257,53 +501,64 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     nextStops.splice(toIndex, 0, moved);
     const reindexed = reindexStops(nextStops);
     const legs = rebuildLegsPreservingModes(project, reindexed);
+    const subtitle = withAutoSubtitle(project, reindexed, locale);
 
-    set({
-      project: { ...project, stops: reindexed, legs, updatedAtMs: Date.now() },
-    });
-    schedulePersist(get, set);
+    commitProjectChange(
+      get,
+      set,
+      { ...project, stops: reindexed, legs, subtitle },
+      { isPinPickingMode: false }
+    );
   },
 
   deleteStop: (stopId) => {
-    const project = get().project;
+    const { project, locale, selectedStopId } = get();
     if (!project || project.stops.length <= 1) return;
     const removed = project.stops.find((s) => s.id === stopId);
+    if (!removed) return;
+
     const remaining = reindexStops(project.stops.filter((s) => s.id !== stopId));
     const legs = rebuildLegsPreservingModes(project, remaining);
-    const nextUnplaced = removed
-      ? Array.from(new Set([...project.unplacedPhotoIds, ...removed.allPhotoIds]))
-      : project.unplacedPhotoIds;
+    const nextUnplaced = Array.from(new Set([...project.unplacedPhotoIds, ...removed.allPhotoIds]));
+    const subtitle = withAutoSubtitle(project, remaining, locale);
+    const nextSelectedStopId =
+      selectedStopId === stopId ? (remaining[0]?.id ?? null) : selectedStopId;
 
-    set({
-      project: {
+    commitProjectChange(
+      get,
+      set,
+      {
         ...project,
         stops: remaining,
         legs,
         unplacedPhotoIds: nextUnplaced,
-        updatedAtMs: Date.now(),
+        subtitle,
       },
-      selectedStopId:
-        get().selectedStopId === stopId ? (remaining[0]?.id ?? null) : get().selectedStopId,
-    });
-    schedulePersist(get, set);
+      {
+        selectedStopId: nextSelectedStopId,
+        isPinPickingMode: false,
+      }
+    );
   },
 
   addStop: (draft, position = 'end') => {
-    const project = get().project;
+    const { project, locale, selectedStopId } = get();
     if (!project) return;
 
     const firstStop = project.stops[0];
     const lastStop = project.stops[project.stops.length - 1];
     const nowTag = Date.now().toString(36);
 
-    const makeStop = (suffix: string, timestampMs: number): TripStop => ({
+    const makeStop = (suffix: string, startDateIso: string, endDateIso: string): TripStop => ({
       id: `stop-${nowTag}-${++stopIdSeq}-${suffix}`,
       order: 0,
       name: draft.name,
       region: draft.region,
       center: draft.center,
-      startMs: timestampMs,
-      endMs: timestampMs,
+      startMs: parseIsoDateToUtcMs(startDateIso, 9),
+      endMs: parseIsoDateToUtcMs(endDateIso, 18),
+      startDateIso,
+      endDateIso,
       allPhotoIds: [],
       featuredPhotoIds: [],
       collageLayout: 'polaroid-stack',
@@ -313,46 +568,64 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     let focusStopId: string;
 
     if (position === 'start') {
-      const startMs = firstStop ? firstStop.startMs - 12 * 3600_000 : Date.now();
-      const s = makeStop('start', startMs);
+      const iso = firstStop
+        ? addDaysIso(getStopDateRangeIso(firstStop).startDateIso, -1)
+        : todayIso();
+      const s = makeStop('start', iso, iso);
       nextStops = [s, ...nextStops];
       focusStopId = s.id;
     } else if (position === 'both') {
-      const startMs = firstStop ? firstStop.startMs - 12 * 3600_000 : Date.now();
-      const endMs = lastStop ? lastStop.endMs + 12 * 3600_000 : startMs + 86_400_000;
-      const startStop = makeStop('start', startMs);
-      const endStop = makeStop('end', endMs);
+      const startIso = firstStop
+        ? addDaysIso(getStopDateRangeIso(firstStop).startDateIso, -1)
+        : todayIso();
+      const endIso = lastStop
+        ? addDaysIso(getStopDateRangeIso(lastStop).endDateIso, 1)
+        : addDaysIso(startIso, 1);
+      const startStop = makeStop('start', startIso, startIso);
+      const endStop = makeStop('end', endIso, endIso);
       nextStops = [startStop, ...nextStops, endStop];
       focusStopId = startStop.id;
     } else if (position === 'after-selected') {
-      const selIdx = project.stops.findIndex((s) => s.id === get().selectedStopId);
+      const selIdx = project.stops.findIndex((s) => s.id === selectedStopId);
       const insertIdx = selIdx >= 0 ? selIdx + 1 : nextStops.length;
       const prevStop = nextStops[insertIdx - 1];
       const afterStop = nextStops[insertIdx];
-      const timestampMs =
-        prevStop && afterStop
-          ? Math.round((prevStop.endMs + afterStop.startMs) / 2)
-          : prevStop
-            ? prevStop.endMs + 12 * 3600_000
-            : afterStop
-              ? afterStop.startMs - 12 * 3600_000
-              : Date.now();
-      const s = makeStop('mid', timestampMs);
+      let iso: string;
+      if (prevStop && afterStop) {
+        const prevEndIso = getStopDateRangeIso(prevStop).endDateIso;
+        const afterStartIso = getStopDateRangeIso(afterStop).startDateIso;
+        const diffDays = Math.round(
+          (parseIsoDateToUtcMs(afterStartIso, 12) - parseIsoDateToUtcMs(prevEndIso, 12)) /
+            86_400_000
+        );
+        iso = diffDays >= 2 ? addDaysIso(prevEndIso, Math.floor(diffDays / 2)) : prevEndIso;
+      } else if (prevStop) {
+        iso = addDaysIso(getStopDateRangeIso(prevStop).endDateIso, 1);
+      } else if (afterStop) {
+        iso = addDaysIso(getStopDateRangeIso(afterStop).startDateIso, -1);
+      } else {
+        iso = todayIso();
+      }
+      const s = makeStop('mid', iso, iso);
       nextStops.splice(insertIdx, 0, s);
       focusStopId = s.id;
     } else {
-      const endMs = lastStop ? lastStop.endMs + 12 * 3600_000 : Date.now();
-      const s = makeStop('end', endMs);
+      const iso = lastStop
+        ? addDaysIso(getStopDateRangeIso(lastStop).endDateIso, 1)
+        : todayIso();
+      const s = makeStop('end', iso, iso);
       nextStops = [...nextStops, s];
       focusStopId = s.id;
     }
 
     const reindexed = reindexStops(nextStops);
     const legs = rebuildLegsPreservingModes(project, reindexed);
+    const subtitle = withAutoSubtitle(project, reindexed, locale);
     const nextProject: TripProject = {
       ...project,
       stops: reindexed,
       legs,
+      subtitle,
       updatedAtMs: Date.now(),
     };
 
@@ -362,13 +635,12 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       ? focusSeg.startMs + Math.round((focusSeg.endMs - focusSeg.startMs) * 0.42)
       : 0;
 
-    set({
-      project: nextProject,
+    commitProjectChange(get, set, nextProject, {
       selectedStopId: focusStopId,
       currentTimeMs: targetMs,
       isPlaying: false,
+      isPinPickingMode: false,
     });
-    schedulePersist(get, set);
   },
 
   assignUnplacedPhoto: (photoId, targetStopId) => {
@@ -399,19 +671,24 @@ export const useStudioStore = create<StudioState>((set, get) => ({
         : p
     );
     const unplacedPhotoIds = project.unplacedPhotoIds.filter((id) => id !== photoId);
-    set({
-      project: { ...project, photos, stops, unplacedPhotoIds, updatedAtMs: Date.now() },
+
+    commitProjectChange(get, set, {
+      ...project,
+      photos,
+      stops,
+      unplacedPhotoIds,
     });
-    schedulePersist(get, set);
   },
 
   updateLegTransport: (legId, transportMode) => {
     const project = get().project;
     if (!project) return;
+    const target = project.legs.find((l) => l.id === legId);
+    if (!target || target.transportMode === transportMode) return;
     const legs = project.legs.map((l) => (l.id === legId ? { ...l, transportMode } : l));
-    set({
-      project: { ...project, legs, updatedAtMs: Date.now() },
+    commitProjectChange(get, set, {
+      ...project,
+      legs,
     });
-    schedulePersist(get, set);
   },
 }));

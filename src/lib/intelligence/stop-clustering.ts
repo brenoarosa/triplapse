@@ -1,4 +1,6 @@
 import { computeBoundsDiagonalKm, haversineKm, medianGeoPoint } from '@/lib/geo/math';
+import { dateIsoToLocalRangeMs } from '@/lib/ingestion/quick-itinerary';
+import { parseIsoDateToUtcMs } from '@/lib/utils/trip-format';
 import type { GeoPoint, PhotoAsset, TripStop } from '@/types/trip';
 import { curateStopPhotos } from './photo-curator';
 
@@ -79,13 +81,39 @@ export function clusterIntoStops(input: StopClusterInput): {
 
   const stops: TripStop[] = clusters.map((cluster, idx) => {
     const curation = curateStopPhotos(cluster.photos, cluster.endMs - cluster.startMs);
+    const datedTimes = cluster.photos
+      .map((p) => p.takenAtMs)
+      .filter((ms): ms is number => ms !== null);
+
+    let startDateIso: string | undefined;
+    let endDateIso: string | undefined;
+    let startMs = cluster.startMs;
+    let endMs = cluster.endMs;
+
+    if (datedTimes.length > 0) {
+      const minTakenAt = Math.min(...datedTimes);
+      const maxTakenAt = Math.max(...datedTimes);
+      const approxOffsetHours = Math.max(
+        -12,
+        Math.min(14, Math.round(cluster.centroid.lng / 15))
+      );
+      const offsetMs = approxOffsetHours * 3600_000;
+      startDateIso = new Date(minTakenAt + offsetMs).toISOString().slice(0, 10);
+      endDateIso = new Date(maxTakenAt + offsetMs).toISOString().slice(0, 10);
+      if (endDateIso < startDateIso) endDateIso = startDateIso;
+      startMs = parseIsoDateToUtcMs(startDateIso, 9);
+      endMs = parseIsoDateToUtcMs(endDateIso, 18);
+    }
+
     return {
       id: `stop-${idx + 1}`,
       order: idx,
       name: `Stop ${idx + 1}`,
       center: cluster.centroid,
-      startMs: cluster.startMs,
-      endMs: cluster.endMs,
+      startMs,
+      endMs,
+      ...(startDateIso ? { startDateIso } : {}),
+      ...(endDateIso ? { endDateIso } : {}),
       allPhotoIds: cluster.photos.map((p) => p.id),
       featuredPhotoIds: curation.featuredPhotoIds,
       collageLayout: curation.recommendedLayout,
@@ -112,21 +140,29 @@ export function bucketPhotosIntoStopsByDate(
 
   const sortedPhotos = [...photos].sort((a, b) => (a.takenAtMs ?? 0) - (b.takenAtMs ?? 0));
 
+  const stopRanges = stops.map((stop) => ({
+    stop,
+    matchRange:
+      stop.startDateIso && stop.endDateIso
+        ? dateIsoToLocalRangeMs(stop.startDateIso, stop.endDateIso, stop.center.lng)
+        : { startMs: stop.startMs, endMs: stop.endMs },
+  }));
+
   for (const photo of sortedPhotos) {
     if (photo.takenAtMs === null) continue;
     let bestStop: TripStop | null = null;
     let bestDist = Infinity;
 
-    for (const stop of stops) {
-      if (photo.takenAtMs >= stop.startMs && photo.takenAtMs <= stop.endMs) {
+    for (const { stop, matchRange } of stopRanges) {
+      if (photo.takenAtMs >= matchRange.startMs && photo.takenAtMs <= matchRange.endMs) {
         bestStop = stop;
         bestDist = 0;
         break;
       }
       const dist =
-        photo.takenAtMs < stop.startMs
-          ? stop.startMs - photo.takenAtMs
-          : photo.takenAtMs - stop.endMs;
+        photo.takenAtMs < matchRange.startMs
+          ? matchRange.startMs - photo.takenAtMs
+          : photo.takenAtMs - matchRange.endMs;
       if (dist <= 18 * 3600_000 && dist < bestDist) {
         bestDist = dist;
         bestStop = stop;

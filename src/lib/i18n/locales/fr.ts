@@ -26,10 +26,21 @@ export const fr: Messages = {
     alreadyHaveBackupSuffix: 'téléchargé depuis le Studio.',
     errorRestoreBackup:
       'Impossible de restaurer la sauvegarde. Choisissez un fichier .triplapse.zip exporté depuis le Studio.',
-    tripCardStats: (stops, photos, distanceFormatted) =>
-      `${stops} ${stops === 1 ? 'étape' : 'étapes'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceFormatted} km`,
+    tripCardStats: (stops, photos, distanceFormatted, unit = 'km') => {
+      const distanceLabel = /\b(km|mi)$/i.test(distanceFormatted.trim())
+        ? distanceFormatted.trim()
+        : `${distanceFormatted} ${unit}`;
+      return `${stops} ${stops === 1 ? 'étape' : 'étapes'} · ${photos} ${photos === 1 ? 'photo' : 'photos'} · ${distanceLabel}`;
+    },
     openTrip: 'Ouvrir',
     deleteTripAria: (title) => `Supprimer ${title}`,
+    deleteConfirmTitle: (title) => `Supprimer « ${title} » ?`,
+    deleteConfirmBody:
+      'Cette action supprimera définitivement ce voyage enregistré et ses copies locales de photos sur cet appareil.',
+    deleteCancel: 'Annuler',
+    deleteConfirmAction: 'Supprimer le Voyage',
+    deletingTrip: 'Suppression…',
+    errorDeleteTrip: 'Impossible de supprimer ce voyage enregistré. Veuillez réessayer.',
   },
   importWizard: {
     sampleTitle: 'Ou Essayez un Voyage Exemple',
@@ -52,7 +63,7 @@ export const fr: Messages = {
     step2Title: '2. Ajoutez Vos Étapes',
     optional: '(facultatif)',
     stopsCountBadge: (count) => `${count} ${count === 1 ? 'étape' : 'étapes'}`,
-    placeSearchPlaceholder: 'Rechercher une ville ou un lieu (ex. Paris, Lisbonne)…',
+    placeSearchPlaceholder: 'Ajouter une ville ou un lieu…',
     pasteLabel: "Ou collez votre itinéraire (utile si vos photos n'ont pas de lieu) :",
     pastePlaceholder: '10-12 oct Tokyo\n13-14 oct Hakone (train)',
     addStopsButton: 'Ajouter',
@@ -125,6 +136,12 @@ export const fr: Messages = {
     saving: 'Enregistrement…',
     saved: 'Enregistré',
     exportVideo: 'Exporter la Vidéo',
+    undoTitle: 'Annuler (Ctrl/Cmd+Z)',
+    redoTitle: 'Rétablir (Ctrl/Cmd+Shift+Z)',
+    undoAria: 'Annuler',
+    redoAria: 'Rétablir',
+    tabStops: (count) => `Étapes (${count})`,
+    tabStyle: 'Style',
   },
   stopSidebar: {
     title: (count) => `Vos Étapes (${count})`,
@@ -153,8 +170,25 @@ export const fr: Messages = {
     movePin: 'Déplacer',
     clickMap: 'Cliquez sur la carte…',
     deleteStop: 'Supprimer',
+    featuredLimitWarning:
+      'Maximum 4 photos dans le collage par étape. Désélectionnez-en une avant d’en ajouter une autre.',
+    dismissWarningAria: 'Fermer l’avertissement',
+    featuredOrderLabel: 'Ordre du Collage',
+    movePhotoEarlierAria: (filename) => `Avancer ${filename} dans le collage`,
+    movePhotoLaterAria: (filename) => `Reculer ${filename} dans le collage`,
+    featuredPhotoSelectedAria: (filename, position) =>
+      `${filename} sélectionnée en position ${position} du collage`,
+    featuredPhotoUnselectedAria: (filename) => `Sélectionner ${filename} pour le collage`,
+    stopDeletedBanner: (name) => `« ${name} » supprimée`,
+    undoAction: 'Annuler',
     unplacedTitle: (count) => `Photos Sans Étape (${count})`,
     unplacedHint: "Cliquez sur une photo pour l'ajouter à l'étape sélectionnée :",
+    unplacedSelectStopFirst:
+      'Sélectionnez d’abord une étape ci-dessus, puis cliquez sur une photo pour l’ajouter.',
+    unplacedAssignToStopHint: (stopName) => `Cliquez sur une photo pour l'ajouter à ${stopName} :`,
+    assignPhotoToStopTitle: (filename, stopName) => `Ajouter ${filename} à ${stopName}`,
+    unplacedSelectStopTitle: (filename) =>
+      `Sélectionnez d’abord une étape pour assigner ${filename}`,
     transportModes: {
       flight: 'Vol',
       train: 'Train',
@@ -172,7 +206,8 @@ export const fr: Messages = {
   },
   stage: {
     coveredBySocialUi: "Masqué par l'interface Reels / TikTok",
-    pinPickingBanner: "Cliquez n'importe où sur la carte pour déplacer ce repère",
+    pinPickingBanner: 'Faites glisser ou zoomez la carte, puis cliquez pour placer ce repère',
+    cancelPinPicking: 'Annuler',
     loadingMap: 'Chargement de la carte…',
   },
   playback: {
@@ -232,6 +267,7 @@ export const fr: Messages = {
     durationLabel: (formatted) => `Durée : ${formatted}`,
     fpsCodecLabel: (fps) => `${fps} fps H.264`,
     estimatedSize: (mb) => `Est. ~${mb} Mo`,
+    phase1Preparing: 'Phase 1 · Préparation',
     phase1Caching: 'Phase 1 · Cache des Tuiles',
     phase2Encoding: 'Phase 2 · Encodage',
     elapsed: (formatted) => `Écoulé : ${formatted}`,
@@ -243,6 +279,8 @@ export const fr: Messages = {
     mp4Ready: (sizeMb, width, height, fps) =>
       `MP4 prêt (${sizeMb} Mo · ${width}×${height} · ${fps}fps)`,
     renderAgain: 'Relancer le rendu',
+    technicalDetailsShow: 'Détails techniques',
+    technicalDetailsHide: 'Masquer les détails techniques',
     framesVerified: (verified, total) => `${verified}/${total} images vérifiées sur la carte`,
     blankFrames: (count) => `${count} images vides`,
     totalElapsed: (formatted) => `${formatted} au total`,

@@ -18,9 +18,9 @@ import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 import { TriplapseLogo } from '@/components/common/TriplapseLogo';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { ImportWizard } from '@/components/import/ImportWizard';
-import { formatNumber } from '@/lib/i18n';
 import { deleteTrip, getAssetThumbBlob, listTrips } from '@/lib/storage/db';
 import { importTripBackupZip } from '@/lib/storage/project-io';
+import { countUniqueStops, formatDistanceValue } from '@/lib/utils/trip-format';
 import type { TripProject } from '@/types/trip';
 
 export default function HomePage() {
@@ -30,6 +30,9 @@ export default function HomePage() {
   const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const [restoringBackup, setRestoringBackup] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [pendingDeleteTrip, setPendingDeleteTrip] = useState<TripProject | null>(null);
+  const [deletingTrip, setDeletingTrip] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
   const refreshTrips = useCallback(async () => {
@@ -59,9 +62,32 @@ export default function HomePage() {
     refreshTrips();
   }, [refreshTrips]);
 
-  async function handleDeleteTrip(id: string) {
-    await deleteTrip(id);
-    await refreshTrips();
+  useEffect(() => {
+    if (!pendingDeleteTrip) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deletingTrip) {
+        e.preventDefault();
+        setPendingDeleteTrip(null);
+        setDeleteError(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteTrip, deletingTrip]);
+
+  async function handleConfirmDeleteTrip() {
+    if (!pendingDeleteTrip || deletingTrip) return;
+    setDeleteError(null);
+    setDeletingTrip(true);
+    try {
+      await deleteTrip(pendingDeleteTrip.id);
+      await refreshTrips();
+      setPendingDeleteTrip(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : t.home.errorDeleteTrip);
+    } finally {
+      setDeletingTrip(false);
+    }
   }
 
   async function handleRestoreBackup(fileList: FileList | null) {
@@ -170,7 +196,14 @@ export default function HomePage() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {trips.map((trip) => {
-              const totalKm = Math.round(trip.legs.reduce((s, l) => s + l.distanceKm, 0));
+              const unit = trip.settings?.distanceUnit ?? 'km';
+              const totalKm = Math.round(
+                trip.legs.reduce(
+                  (s, l) => s + (Number.isFinite(l.distanceKm) ? Math.max(0, l.distanceKm) : 0),
+                  0
+                )
+              );
+              const distanceLabel = formatDistanceValue(totalKm, unit, locale);
               return (
                 <div
                   key={trip.id}
@@ -209,9 +242,10 @@ export default function HomePage() {
                     <div className="flex items-center justify-between px-3.5 py-2.5 text-xs text-ink-muted">
                       <span>
                         {t.home.tripCardStats(
-                          trip.stops.length,
+                          countUniqueStops(trip.stops),
                           trip.photos.length,
-                          formatNumber(totalKm, locale)
+                          distanceLabel,
+                          unit
                         )}
                       </span>
                       <span className="inline-flex items-center gap-1 font-medium text-accent-text transition group-hover:translate-x-0.5">
@@ -223,7 +257,12 @@ export default function HomePage() {
                   <button
                     type="button"
                     aria-label={t.home.deleteTripAria(trip.title)}
-                    onClick={() => handleDeleteTrip(trip.id)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setDeleteError(null);
+                      setPendingDeleteTrip(trip);
+                    }}
                     className="absolute right-2.5 top-2.5 rounded-lg bg-black/65 p-1.5 text-white/85 opacity-90 backdrop-blur transition hover:bg-accent hover:text-accent-fg focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -268,6 +307,67 @@ export default function HomePage() {
             </div>
           )}
         </section>
+      )}
+
+      {pendingDeleteTrip && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!deletingTrip) {
+              setPendingDeleteTrip(null);
+              setDeleteError(null);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-trip-dialog-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm space-y-4 rounded-2xl border border-border-strong bg-surface-elevated p-5 shadow-2xl"
+          >
+            <div className="space-y-1.5">
+              <h3
+                id="delete-trip-dialog-title"
+                className="font-display text-base font-bold text-ink"
+              >
+                {t.home.deleteConfirmTitle(pendingDeleteTrip.title)}
+              </h3>
+              <p className="text-xs leading-relaxed text-ink-muted">{t.home.deleteConfirmBody}</p>
+            </div>
+            {deleteError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-danger-border bg-danger-soft p-3 text-xs text-danger-text"
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-text" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingTrip}
+                onClick={() => {
+                  setPendingDeleteTrip(null);
+                  setDeleteError(null);
+                }}
+                className="rounded-xl border border-border-subtle px-3.5 py-2 text-xs font-medium text-ink-secondary transition hover:border-border-hover hover:text-ink disabled:opacity-50"
+              >
+                {t.home.deleteCancel}
+              </button>
+              <button
+                type="button"
+                disabled={deletingTrip}
+                onClick={handleConfirmDeleteTrip}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:opacity-50"
+              >
+                {deletingTrip && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {deletingTrip ? t.home.deletingTrip : t.home.deleteConfirmAction}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </main>
   );

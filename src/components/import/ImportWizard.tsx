@@ -23,15 +23,18 @@ import {
 } from '@/lib/demo/sample-trip';
 import { extractExifMetadata } from '@/lib/ingestion/exif-reader';
 import { processImageInBrowser } from '@/lib/ingestion/image-processor';
-import {
-  dateIsoToLocalRangeMs,
-  parseQuickItineraryText,
-} from '@/lib/ingestion/quick-itinerary';
+import { parseQuickItineraryText } from '@/lib/ingestion/quick-itinerary';
 import { streamPhotosFromZip } from '@/lib/ingestion/zip-importer';
 import { searchPlaces } from '@/lib/intelligence/geocoder';
 import { assembleTripProject, type ManualStopDraft } from '@/lib/intelligence/trip-assembler';
 import { saveTripWithAssets, type StoredAssetRecord } from '@/lib/storage/db';
 import { importTripBackupZip } from '@/lib/storage/project-io';
+import {
+  addDaysIso,
+  clampDateRangeIso,
+  parseIsoDateToUtcMs,
+  todayIso,
+} from '@/lib/utils/trip-format';
 import type { GeoPoint, PhotoAsset, TransportMode } from '@/types/trip';
 
 interface StagedPhoto {
@@ -69,6 +72,41 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const gpsPhotoCount = stagedPhotos.filter((s) => s.photo.location !== null).length;
+  const firstLocatedPhotoLocation =
+    stagedPhotos.find((s) => s.photo.location !== null)?.photo.location ?? undefined;
+
+  const earliestDatedPhoto = stagedPhotos.reduce<{
+    takenAtMs: number;
+    location: GeoPoint | null;
+  } | null>((earliest, s) => {
+    if (s.photo.takenAtMs === null) return earliest;
+    if (!earliest || s.photo.takenAtMs < earliest.takenAtMs) {
+      return { takenAtMs: s.photo.takenAtMs, location: s.photo.location };
+    }
+    return earliest;
+  }, null);
+
+  const earliestPhotoDateIso = earliestDatedPhoto
+    ? (() => {
+        const offsetHours = earliestDatedPhoto.location
+          ? Math.max(-12, Math.min(14, Math.round(earliestDatedPhoto.location.lng / 15)))
+          : 0;
+        return new Date(earliestDatedPhoto.takenAtMs + offsetHours * 3600_000)
+          .toISOString()
+          .slice(0, 10);
+      })()
+    : null;
+
+  const defaultYear = earliestPhotoDateIso
+    ? Number(earliestPhotoDateIso.slice(0, 4))
+    : new Date().getFullYear();
+
+  function getNextDefaultDateIso(rows: QuickStopRow[]): string {
+    if (rows.length > 0) {
+      return addDaysIso(rows[rows.length - 1].endDateIso, 1);
+    }
+    return earliestPhotoDateIso ?? todayIso();
+  }
 
   async function handlePhotoOrZipFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -163,31 +201,36 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
     setParsingQuick(true);
     setErrorMsg(null);
     try {
-      // Infer year from staged photos if available
-      const photoYear = stagedPhotos
-        .map((s) => s.photo.takenAtMs)
-        .filter((ms): ms is number => ms !== null)[0];
-      const defaultYear = photoYear ? new Date(photoYear).getUTCFullYear() : 2025;
-
       const parsed = parseQuickItineraryText(quickText, defaultYear);
       const resolvedRows: QuickStopRow[] = [];
-      let cursorDate = new Date(`${defaultYear}-10-10T00:00:00Z`);
+      let cursorDateIso = getNextDefaultDateIso(quickStops);
+      let lastLocation: GeoPoint | undefined =
+        quickStops[quickStops.length - 1]?.location ?? firstLocatedPhotoLocation;
 
       for (let i = 0; i < parsed.length; i++) {
         const item = parsed[i];
-        const hits = await searchPlaces(item.name, { allowNetwork: true, limit: 1, locale });
+        const hits = await searchPlaces(item.name, {
+          allowNetwork: true,
+          limit: 3,
+          locale,
+          cityOnly: true,
+          proximity: lastLocation,
+        });
         if (hits.length === 0) continue;
-        const startIso = item.startDateIso ?? cursorDate.toISOString().slice(0, 10);
-        const endIso = item.endDateIso ?? startIso;
-        cursorDate = new Date(Date.parse(`${endIso}T00:00:00Z`) + 86_400_000);
+        lastLocation = hits[0].location;
+
+        const rawStart = item.startDateIso ?? cursorDateIso;
+        const rawEnd = item.endDateIso ?? rawStart;
+        const { startDateIso, endDateIso } = clampDateRangeIso(rawStart, rawEnd, 'start');
+        cursorDateIso = addDaysIso(endDateIso, 1);
 
         resolvedRows.push({
           id: `qs-${Date.now()}-${i}`,
           name: hits[0].name,
           region: hits[0].region,
           location: hits[0].location,
-          startDateIso: startIso,
-          endDateIso: endIso,
+          startDateIso,
+          endDateIso,
           transportModeToHere: item.transportMode,
         });
       }
@@ -195,7 +238,8 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       if (resolvedRows.length === 0) {
         setErrorMsg(t.importWizard.errorNoPlacesFound);
       } else {
-        setQuickStops(resolvedRows);
+        setQuickStops((prev) => [...prev, ...resolvedRows]);
+        setQuickText('');
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t.importWizard.errorParseItinerary);
@@ -238,17 +282,16 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
       // 2. Build manual stop drafts if Manual Stops were populated
       const manualStops: ManualStopDraft[] | undefined =
         quickStops.length > 0
-          ? quickStops.map((qs) => {
-              const range = dateIsoToLocalRangeMs(qs.startDateIso, qs.endDateIso, qs.location.lng);
-              return {
-                name: qs.name,
-                region: qs.region,
-                location: qs.location,
-                startMs: range.startMs,
-                endMs: range.endMs,
-                transportModeToHere: qs.transportModeToHere,
-              };
-            })
+          ? quickStops.map((qs) => ({
+              name: qs.name,
+              region: qs.region,
+              location: qs.location,
+              startDateIso: qs.startDateIso,
+              endDateIso: qs.endDateIso,
+              startMs: parseIsoDateToUtcMs(qs.startDateIso, 9),
+              endMs: parseIsoDateToUtcMs(qs.endDateIso, 18),
+              transportModeToHere: qs.transportModeToHere,
+            }))
           : undefined;
 
       const project = await assembleTripProject({
@@ -395,13 +438,9 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
 
             <PlaceSearchInput
               placeholder={t.importWizard.placeSearchPlaceholder}
+              proximity={quickStops[quickStops.length - 1]?.location ?? firstLocatedPhotoLocation}
               onSelect={(place) => {
-                const last = quickStops[quickStops.length - 1];
-                const nextDate = last
-                  ? new Date(Date.parse(`${last.endDateIso}T00:00:00Z`) + 86_400_000)
-                      .toISOString()
-                      .slice(0, 10)
-                  : '2025-10-10';
+                const nextDate = getNextDefaultDateIso(quickStops);
                 setQuickStops((prev) => [
                   ...prev,
                   {
@@ -424,41 +463,56 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                     className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-subtle px-2.5 py-1.5 text-xs"
                   >
                     <span className="font-mono text-ink-faint">{idx + 1}.</span>
-                    <span className="font-medium text-ink">{qs.name}</span>
-                    <input
-                      type="date"
-                      value={qs.startDateIso}
-                      onChange={(e) =>
-                        setQuickStops((prev) =>
-                          prev.map((row) =>
-                            row.id === qs.id ? { ...row, startDateIso: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="ml-auto rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
-                    />
-                    <span className="text-ink-faint">–</span>
-                    <input
-                      type="date"
-                      value={qs.endDateIso}
-                      onChange={(e) =>
-                        setQuickStops((prev) =>
-                          prev.map((row) =>
-                            row.id === qs.id ? { ...row, endDateIso: e.target.value } : row
-                          )
-                        )
-                      }
-                      className="rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setQuickStops((prev) => prev.filter((row) => row.id !== qs.id))
-                      }
-                      className="text-ink-faint hover:text-accent-text"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="min-w-0 flex-1 truncate">
+                      <span className="font-medium text-ink">{qs.name}</span>
+                      {qs.region && (
+                        <span className="ml-1.5 text-[11px] text-ink-muted">{qs.region}</span>
+                      )}
+                    </div>
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
+                      <input
+                        type="date"
+                        value={qs.startDateIso}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          setQuickStops((prev) =>
+                            prev.map((row) =>
+                              row.id === qs.id
+                                ? { ...row, ...clampDateRangeIso(val, row.endDateIso, 'start') }
+                                : row
+                            )
+                          );
+                        }}
+                        className="rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
+                      />
+                      <span className="text-ink-faint">–</span>
+                      <input
+                        type="date"
+                        value={qs.endDateIso}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (!val) return;
+                          setQuickStops((prev) =>
+                            prev.map((row) =>
+                              row.id === qs.id
+                                ? { ...row, ...clampDateRangeIso(row.startDateIso, val, 'end') }
+                                : row
+                            )
+                          );
+                        }}
+                        className="rounded border border-border-strong bg-surface-elevated px-1.5 py-0.5 text-[11px] text-ink"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQuickStops((prev) => prev.filter((row) => row.id !== qs.id))
+                        }
+                        className="text-ink-faint hover:text-accent-text"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -472,7 +526,7 @@ export function ImportWizard({ onTripCreated }: { onTripCreated?: () => void }) 
                   value={quickText}
                   onChange={(e) => setQuickText(e.target.value)}
                   placeholder={t.importWizard.pastePlaceholder}
-                  className="flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
+                  className="min-w-0 flex-1 rounded-xl border border-border-strong bg-surface-subtle p-2 font-mono text-[11px] text-ink placeholder-ink-faint outline-none focus:border-warn-border"
                 />
                 <button
                   type="button"

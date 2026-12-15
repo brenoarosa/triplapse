@@ -4,17 +4,22 @@ import { Loader2, MapPin, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { searchPlaces, type GeocodedPlace } from '@/lib/intelligence/geocoder';
+import type { GeoPoint } from '@/types/trip';
 
 interface PlaceSearchInputProps {
   placeholder?: string;
   onSelect: (place: GeocodedPlace) => void;
   className?: string;
+  proximity?: GeoPoint;
+  cityOnly?: boolean;
 }
 
 export function PlaceSearchInput({
   placeholder,
   onSelect,
   className = '',
+  proximity,
+  cityOnly,
 }: PlaceSearchInputProps) {
   const { locale, t } = useI18n();
   const [query, setQuery] = useState('');
@@ -35,7 +40,13 @@ export function PlaceSearchInput({
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const hits = await searchPlaces(trimmed, { allowNetwork: true, limit: 5, locale });
+        const hits = await searchPlaces(trimmed, {
+          allowNetwork: true,
+          limit: 5,
+          locale,
+          proximity,
+          cityOnly,
+        });
         if (!cancelled) {
           setResults(hits);
           setOpen(hits.length > 0);
@@ -49,7 +60,7 @@ export function PlaceSearchInput({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, locale]);
+  }, [query, locale, proximity?.lat, proximity?.lng, cityOnly]);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -71,7 +82,7 @@ export function PlaceSearchInput({
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder={placeholder ?? t.placeSearch.defaultPlaceholder}
-          className="w-full rounded-xl border border-border-strong bg-surface-subtle py-2 pl-9 pr-8 text-sm text-ink placeholder-ink-faint outline-none transition focus:border-accent-border focus:ring-2 focus:ring-accent-soft"
+          className={`w-full rounded-xl border border-border-strong bg-surface-subtle py-2 pl-9 ${loading ? 'pr-8' : 'pr-3'} text-[13px] text-ink placeholder-ink-faint outline-none transition focus:border-accent-border focus:ring-2 focus:ring-accent-soft sm:text-sm`}
         />
         {loading && (
           <Loader2 className="absolute right-2.5 h-4 w-4 animate-spin text-ink-muted" />

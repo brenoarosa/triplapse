@@ -5,8 +5,13 @@ import { useState } from 'react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { MAP_THEMES } from '@/lib/map/styles';
 import { exportTripBackupZip } from '@/lib/storage/project-io';
+import { slugifyFilename } from '@/lib/utils/trip-format';
 import { useStudioStore } from '@/store/studio-store';
 import type { AspectRatio, DurationPreset, MapThemeId } from '@/types/trip';
+
+interface StylePanelProps {
+  className?: string;
+}
 
 const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string; Icon: typeof Smartphone }> = [
   { id: '9:16', label: '9:16', Icon: Smartphone },
@@ -16,7 +21,7 @@ const ASPECT_OPTIONS: Array<{ id: AspectRatio; label: string; Icon: typeof Smart
 
 const DURATION_IDS: readonly DurationPreset[] = ['auto', 15, 30, 60];
 
-export function StylePanel() {
+export function StylePanel({ className = '' }: StylePanelProps) {
   const { t } = useI18n();
   const project = useStudioStore((s) => s.project);
   const updateMeta = useStudioStore((s) => s.updateMeta);
@@ -32,11 +37,7 @@ export function StylePanel() {
       const blob = await exportTripBackupZip(project);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const slug =
-        project.title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '') || 'trip';
+      const slug = slugifyFilename(project.title, 'trip');
       a.href = url;
       a.download = `${slug}.triplapse.zip`;
       a.click();
@@ -47,7 +48,9 @@ export function StylePanel() {
   }
 
   return (
-    <aside className="theme-panel flex h-full w-full flex-col border-l border-border-subtle lg:w-72 xl:w-80">
+    <aside
+      className={`theme-panel flex min-h-0 w-full flex-col border-border-subtle md:h-full lg:w-72 lg:border-l lg:border-t-0 xl:w-80 ${className}`}
+    >
       <div className="border-b border-border-subtle px-4 py-3">
         <h2 className="font-display text-sm font-semibold text-ink">{t.stylePanel.title}</h2>
         <p className="text-[11px] text-ink-faint">{t.stylePanel.subtitle}</p>

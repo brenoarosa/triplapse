@@ -2,7 +2,7 @@
 
 import maplibregl, { type Map as MapLibreMap } from 'maplibre-gl';
 import { Crosshair } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { computeFrameState } from '@/lib/animation/frame-state';
 import { buildRenderSchedule } from '@/lib/animation/scheduler';
@@ -29,6 +29,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
   const isPinPickingMode = useStudioStore((s) => s.isPinPickingMode);
   const setPlaying = useStudioStore((s) => s.setPlaying);
   const setCurrentTimeMs = useStudioStore((s) => s.setCurrentTimeMs);
+  const setPinPickingMode = useStudioStore((s) => s.setPinPickingMode);
   const updateStopLocation = useStudioStore((s) => s.updateStopLocation);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -37,6 +38,8 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
   const mapRef = useRef<MapLibreMap | null>(null);
   const loadedThemeRef = useRef<string | null>(null);
   const mapReadyRef = useRef(false);
+  const drawLatestRef = useRef<() => void>(() => {});
+  const syncCameraRef = useRef<() => void>(() => {});
 
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
     width: 360,
@@ -56,9 +59,10 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
 
     const recompute = () => {
       const rect = el.getBoundingClientRect();
-      const pad = 20;
-      const availW = Math.max(240, rect.width - pad * 2);
-      const availH = Math.max(240, rect.height - pad * 2);
+      if (rect.width < 1 || rect.height < 1) return;
+      const pad = rect.width < 520 || rect.height < 420 ? 10 : 20;
+      const availW = Math.max(64, rect.width - pad * 2);
+      const availH = Math.max(64, rect.height - pad * 2);
 
       const ratio =
         project.settings.aspectRatio === '9:16'
@@ -73,7 +77,11 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         h = availH;
         w = h * ratio;
       }
-      setStageSize({ width: Math.round(w), height: Math.round(h) });
+      const nextW = Math.max(64, Math.round(w));
+      const nextH = Math.max(64, Math.round(h));
+      setStageSize((prev) =>
+        prev.width === nextW && prev.height === nextH ? prev : { width: nextW, height: nextH }
+      );
     };
 
     recompute();
@@ -82,14 +90,18 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     return () => ro.disconnect();
   }, [project?.settings.aspectRatio]);
 
-  // Initialize MapLibre GL map once (wired into shared `tlcache://` tile cache)
+  // Initialize MapLibre GL map once per project (wired into shared `tlcache://` tile cache)
   useEffect(() => {
     if (!mapContainerRef.current || !project || !schedule || mapRef.current) return;
 
     let cancelled = false;
+    let containerRo: ResizeObserver | null = null;
+    let onMapSync: (() => void) | null = null;
+
+    setMapLoading(true);
     ensureTileCacheProtocol();
     const theme = project.settings.mapTheme;
-    const initialFrame = computeFrameState(project, schedule, currentTimeMs);
+    const initialFrame = computeFrameState(project, schedule, currentTimeMs, locale);
 
     loadThemedMapStyle(theme).then((style) => {
       if (cancelled || !mapContainerRef.current) return;
@@ -112,10 +124,27 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         transformRequest: transformOpenFreeMapRequest,
       });
 
+      onMapSync = () => {
+        drawLatestRef.current();
+      };
+      map.on('render', onMapSync);
+      map.on('move', onMapSync);
+      map.on('resize', onMapSync);
+
+      containerRo = new ResizeObserver(() => {
+        if (cancelled) return;
+        map.resize();
+        drawLatestRef.current();
+      });
+      containerRo.observe(mapContainerRef.current);
+
       map.on('load', () => {
         if (cancelled) return;
         mapReadyRef.current = true;
         setMapLoading(false);
+        map.resize();
+        syncCameraRef.current();
+        drawLatestRef.current();
       });
 
       mapRef.current = map;
@@ -124,6 +153,12 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     return () => {
       cancelled = true;
       mapReadyRef.current = false;
+      containerRo?.disconnect();
+      if (mapRef.current && onMapSync) {
+        mapRef.current.off('render', onMapSync);
+        mapRef.current.off('move', onMapSync);
+        mapRef.current.off('resize', onMapSync);
+      }
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -146,6 +181,9 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
       map.once('style.load', () => {
         if (cancelled) return;
         setMapLoading(false);
+        map.resize();
+        syncCameraRef.current();
+        drawLatestRef.current();
       });
       map.setStyle(style);
     });
@@ -155,13 +193,51 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     };
   }, [project?.settings.mapTheme, project, schedule]);
 
-  // Resize MapLibre whenever stageSize changes
+  // Resize MapLibre synchronously after stageSize DOM commit
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (map) {
+      map.resize();
+    }
+    drawLatestRef.current();
+    const raf = requestAnimationFrame(() => {
+      if (mapRef.current) {
+        mapRef.current.resize();
+      }
+      drawLatestRef.current();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [stageSize.width, stageSize.height]);
+
+  // Toggle MapLibre pan/zoom interactions during pin-picking mode
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const raf = requestAnimationFrame(() => map.resize());
-    return () => cancelAnimationFrame(raf);
-  }, [stageSize.width, stageSize.height]);
+    if (isPinPickingMode) {
+      map.dragPan.enable();
+      map.scrollZoom.enable();
+      map.touchZoomRotate.enable();
+      map.doubleClickZoom.enable();
+    } else {
+      map.dragPan.disable();
+      map.scrollZoom.disable();
+      map.touchZoomRotate.disable();
+      map.doubleClickZoom.disable();
+    }
+  }, [isPinPickingMode, mapLoading]);
+
+  // Escape cancels pin-picking mode
+  useEffect(() => {
+    if (!isPinPickingMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPinPickingMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPinPickingMode, setPinPickingMode]);
 
   // Handle click-to-reposition-pin mode on the map
   useEffect(() => {
@@ -182,58 +258,74 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
     };
   }, [isPinPickingMode, selectedStopId, updateStopLocation]);
 
-  // Render helper: sync MapLibre camera + draw projected Canvas2D routes, pins, collages & HUD
-  const drawAtTime = (timeMs: number) => {
-    if (!project || !schedule) return;
-    const frame = computeFrameState(project, schedule, timeMs, locale);
-    const map = mapRef.current;
+  // Pure Canvas2D overlay draw (no jumpTo / resize to avoid render feedback loops)
+  const drawCanvasOverlay = useCallback(
+    (timeMs: number) => {
+      if (!project || !schedule) return;
+      const frame = computeFrameState(project, schedule, timeMs, locale);
+      const renderFrame = isPinPickingMode
+        ? { ...frame, activeCollage: undefined, introOpacity: 0, outroState: undefined }
+        : frame;
 
-    if (map && mapReadyRef.current && map.isStyleLoaded()) {
-      map.jumpTo({
-        center: frame.camera.center,
-        zoom: frame.camera.zoom,
-        pitch: frame.camera.pitch,
-        bearing: frame.camera.bearing,
-      });
-    }
+      const map = mapRef.current;
+      const canvas = overlayCanvasRef.current;
+      if (!canvas) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const targetW = Math.round(stageSize.width * dpr);
+      const targetH = Math.round(stageSize.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
 
-    const canvas = overlayCanvasRef.current;
-    if (!canvas) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const targetW = Math.round(stageSize.width * dpr);
-    const targetH = Math.round(stageSize.height * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawFrameOverlay(
+        ctx,
+        stageSize.width,
+        stageSize.height,
+        project,
+        renderFrame,
+        map && mapReadyRef.current ? map : null,
+        bitmaps,
+        { clearFirst: true, locale }
+      );
+    },
+    [project, schedule, stageSize.width, stageSize.height, bitmaps, locale, isPinPickingMode]
+  );
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawFrameOverlay(
-      ctx,
-      stageSize.width,
-      stageSize.height,
-      project,
-      frame,
-      map && mapReadyRef.current ? map : null,
-      bitmaps,
-      { clearFirst: true, locale }
-    );
-  };
+  // Sync MapLibre camera pose when not manually panning/zooming in Move Pin mode
+  const syncCameraToTime = useCallback(
+    (timeMs: number) => {
+      if (!project || !schedule || isPinPickingMode) return;
+      const map = mapRef.current;
+      if (!map || !mapReadyRef.current) return;
+      const frame = computeFrameState(project, schedule, timeMs, locale);
+      try {
+        map.jumpTo({
+          center: frame.camera.center,
+          zoom: frame.camera.zoom,
+          pitch: frame.camera.pitch,
+          bearing: frame.camera.bearing,
+        });
+      } catch {
+        // Ignore transient style swap state before style.load completes
+      }
+    },
+    [project, schedule, locale, isPinPickingMode]
+  );
 
-  // Sync static / scrubbed frame whenever state changes
+  useLayoutEffect(() => {
+    drawLatestRef.current = () => drawCanvasOverlay(useStudioStore.getState().currentTimeMs);
+    syncCameraRef.current = () => syncCameraToTime(useStudioStore.getState().currentTimeMs);
+  }, [drawCanvasOverlay, syncCameraToTime]);
+
+  // Sync camera & overlay whenever timeline or stage state changes
   useEffect(() => {
-    drawAtTime(currentTimeMs);
-    const map = mapRef.current;
-    if (!map) return;
-    const onRender = () => drawAtTime(useStudioStore.getState().currentTimeMs);
-    map.once('idle', onRender);
-    return () => {
-      map.off('idle', onRender);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTimeMs, project, schedule, stageSize.width, stageSize.height, bitmaps, mapLoading, locale]);
+    syncCameraToTime(currentTimeMs);
+    drawCanvasOverlay(currentTimeMs);
+  }, [currentTimeMs, mapLoading, syncCameraToTime, drawCanvasOverlay]);
 
   // Smooth requestAnimationFrame playback loop
   useEffect(() => {
@@ -273,7 +365,7 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
 
       <div
         style={{ width: stageSize.width, height: stageSize.height }}
-        className={`theme-stage-frame relative overflow-hidden rounded-2xl border transition-all ${
+        className={`theme-stage-frame relative overflow-hidden rounded-2xl border transition-colors ${
           isPinPickingMode
             ? 'cursor-crosshair border-accent ring-2 ring-accent-soft'
             : 'border-border-strong'
@@ -300,9 +392,16 @@ export function StageViewport({ bitmaps }: StageViewportProps) {
         )}
 
         {isPinPickingMode && (
-          <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg shadow-lg">
-            <Crosshair className="h-3.5 w-3.5" />
-            {t.stage.pinPickingBanner}
+          <div className="pointer-events-none absolute left-1/2 top-3 z-30 flex w-max max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-2 rounded-full bg-accent px-3 py-1.5 text-center text-xs font-semibold leading-snug text-accent-fg shadow-lg">
+            <Crosshair className="h-3.5 w-3.5 shrink-0" />
+            <span>{t.stage.pinPickingBanner}</span>
+            <button
+              type="button"
+              onClick={() => setPinPickingMode(false)}
+              className="pointer-events-auto ml-0.5 shrink-0 rounded-full bg-black/20 px-2 py-0.5 text-[10px] font-bold hover:bg-black/35"
+            >
+              {t.stage.cancelPinPicking}
+            </button>
           </div>
         )}
 

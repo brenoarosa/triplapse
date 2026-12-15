@@ -40,6 +40,8 @@ export interface TripStop {
   center: GeoPoint;
   startMs: number;
   endMs: number;
+  startDateIso?: string;
+  endDateIso?: string;
   allPhotoIds: string[];
   featuredPhotoIds: string[]; // 0..4 curated photos displayed in popup collage (0 = transit/home stop)
   collageLayout: CollageLayout;
@@ -72,6 +74,7 @@ export interface TripProject {
   schemaVersion: 1;
   title: string;
   subtitle?: string;
+  subtitleCustomized?: boolean;
   createdAtMs: number;
   updatedAtMs: number;
   photos: PhotoAsset[];

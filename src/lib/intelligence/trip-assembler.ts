@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, getIntlLocale, getMessages, type Locale } from '@/lib/i18n';
+import { getStopDateRangeIso, parseIsoDateToUtcMs } from '@/lib/utils/trip-format';
 import {
   DEFAULT_TRIP_SETTINGS,
   type GeoPoint,
@@ -17,6 +18,8 @@ export interface ManualStopDraft {
   location: GeoPoint;
   startMs: number;
   endMs: number;
+  startDateIso?: string;
+  endDateIso?: string;
   transportModeToHere?: TransportMode;
 }
 
@@ -30,11 +33,19 @@ export interface AssembleTripInput {
   locale?: Locale;
 }
 
-function formatSubtitle(stops: TripStop[], locale: Locale): string | undefined {
-  if (stops.length === 0) return undefined;
-  const start = stops[0].startMs;
-  const end = stops[stops.length - 1].endMs;
-  if (!start || !end) return undefined;
+export function formatSubtitle(stops: TripStop[], locale: Locale = DEFAULT_LOCALE): string {
+  if (stops.length === 0) return '';
+  const ranges = stops.map((s) => getStopDateRangeIso(s));
+  let minStartIso = ranges[0].startDateIso;
+  let maxEndIso = ranges[0].endDateIso;
+  for (let i = 1; i < ranges.length; i++) {
+    if (ranges[i].startDateIso < minStartIso) minStartIso = ranges[i].startDateIso;
+    if (ranges[i].endDateIso > maxEndIso) maxEndIso = ranges[i].endDateIso;
+  }
+
+  const startMs = parseIsoDateToUtcMs(minStartIso, 12);
+  const endMs = parseIsoDateToUtcMs(maxEndIso, 12);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return '';
 
   const fmt = new Intl.DateTimeFormat(getIntlLocale(locale), {
     month: 'short',
@@ -42,8 +53,8 @@ function formatSubtitle(stops: TripStop[], locale: Locale): string | undefined {
     year: 'numeric',
     timeZone: 'UTC',
   });
-  const s = fmt.format(new Date(start));
-  const e = fmt.format(new Date(end));
+  const s = fmt.format(new Date(startMs));
+  const e = fmt.format(new Date(endMs));
   return s === e ? s : `${s} – ${e}`;
 }
 
@@ -87,6 +98,8 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
         center: draft.location,
         startMs: draft.startMs,
         endMs: draft.endMs,
+        ...(draft.startDateIso ? { startDateIso: draft.startDateIso } : {}),
+        ...(draft.endDateIso ? { endDateIso: draft.endDateIso } : {}),
         allPhotoIds: [],
         featuredPhotoIds: [],
         collageLayout: 'polaroid-stack',
@@ -124,13 +137,14 @@ export async function assembleTripProject(input: AssembleTripInput): Promise<Tri
   // Assemble final TripProject
   const locale = input.locale ?? DEFAULT_LOCALE;
   const title = input.title?.trim() || generateDefaultTitle(stops, locale);
-  const subtitle = formatSubtitle(stops, locale);
+  const subtitle = formatSubtitle(stops, locale) || undefined;
 
   return {
     id: input.tripId,
     schemaVersion: 1,
     title,
     subtitle,
+    subtitleCustomized: false,
     createdAtMs: now,
     updatedAtMs: now,
     photos,
